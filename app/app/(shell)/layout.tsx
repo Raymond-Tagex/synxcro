@@ -3,6 +3,7 @@ import { Nav } from "@/components/Nav";
 import { Wordmark } from "@/components/Wordmark";
 import { MODULES, getContext } from "@/lib/company";
 import { signOut } from "@/app/login/actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getContext();
@@ -15,7 +16,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
     })),
     ...(ctx.can("clients", "view") ? [{ href: "/app/sites", label: "Clients & sites", ready: true }] : []),
     { href: "/app/team", label: "Team", ready: true },
-    ...(ctx.canManageUsers && ctx.source !== "tagex_iam" ? [{ href: "/app/admin", label: "Admin", ready: true }] : []),
+    ...(ctx.canManageUsers ? [{ href: "/app/admin", label: "Admin", ready: true }] : []),
     { href: "/app/account", label: "My account", ready: true },
   ];
   return (
@@ -31,7 +32,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
           <div>{ctx.email}</div>
           <div>{ctx.roleLabel}{ctx.source === "tagex_iam" ? " · Tagex login" : ""}</div>
           <form action={signOut}>
-            <button type="submit">Sign out</button>
+            <SubmitButton className="" pendingText="Signing out…">Sign out</SubmitButton>
           </form>
         </div>
       </aside>

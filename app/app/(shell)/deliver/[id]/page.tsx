@@ -4,6 +4,7 @@ import { SignaturePad } from "@/components/SignaturePad";
 import { Status } from "@/components/Status";
 import { formatDate, getContext } from "@/lib/company";
 import { dispatchDelivery, signOffDelivery } from "../actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Delivery" };
 
@@ -47,7 +48,7 @@ export default async function DeliveryPage({
           {row.status === "pending" && can("deliveries", "edit") && (
             <form action={dispatchDelivery}>
               <input type="hidden" name="id" value={row.id} />
-              <button className="btn dark small" type="submit">Mark dispatched</button>
+              <SubmitButton className="btn dark small">Mark dispatched</SubmitButton>
             </form>
           )}
         </div>
@@ -92,7 +93,7 @@ export default async function DeliveryPage({
             <label className="field"><span>Received by</span><input name="received_by" required autoComplete="name" /></label>
             <SignaturePad />
             <label className="field"><span>Notes (damage, shortages)</span><textarea name="notes" rows={2} /></label>
-            <div><button className="btn primary" type="submit">Sign off delivery</button></div>
+            <div><SubmitButton className="btn primary">Sign off delivery</SubmitButton></div>
           </section>
         ) : null}
       </form>

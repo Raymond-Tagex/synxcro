@@ -4,6 +4,7 @@ import { getContext } from "@/lib/company";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { OPS } from "@/lib/tagex/permissions";
 import { saveLevel, saveLevelJson } from "../../actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Access level" };
 
@@ -72,7 +73,7 @@ export default async function LevelPage({ params, searchParams }: { params: Prom
           </div>
           <label className="field" style={{ maxWidth: 320 }}><span>Add another area by key (optional)</span><input name="add_module" placeholder="e.g. quotes" /></label>
         </section>
-        <div><button className="btn primary" type="submit">Save level</button></div>
+        <div><SubmitButton className="btn primary">Save level</SubmitButton></div>
       </form>
 
       <details className="card">
@@ -80,7 +81,7 @@ export default async function LevelPage({ params, searchParams }: { params: Prom
         <form className="form" action={saveLevelJson} style={{ marginTop: 12 }}>
           <input type="hidden" name="id" value={l.id} />
           <textarea name="json" rows={16} defaultValue={JSON.stringify(perms, null, 2)} style={{ fontFamily: "monospace", fontSize: 13 }} />
-          <div><button className="btn dark small" type="submit">Save rules</button></div>
+          <div><SubmitButton className="btn dark small">Save rules</SubmitButton></div>
         </form>
       </details>
     </div>

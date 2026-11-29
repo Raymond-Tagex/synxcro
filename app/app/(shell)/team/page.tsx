@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { getContext } from "@/lib/company";
 import { cancelInvite, changeRole, inviteMember, removeMember } from "./actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Team" };
 
@@ -80,7 +81,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                             <option value="field">Field</option>
                             <option value="viewer">Viewer</option>
                           </select>
-                          <button className="btn ghost small" type="submit">Save</button>
+                          <SubmitButton className="btn ghost small">Save</SubmitButton>
                         </form>
                       ) : (
                         m.role_label ?? ROLES[m.role] ?? m.role
@@ -92,7 +93,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                         {!self && m.role !== "owner" && (
                           <form action={removeMember}>
                             <input type="hidden" name="user_id" value={m.user_id} />
-                            <button className="btn ghost small" type="submit">Remove</button>
+                            <SubmitButton className="btn ghost small">Remove</SubmitButton>
                           </form>
                         )}
                       </td>
@@ -122,7 +123,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                       <td>
                         <form action={cancelInvite}>
                           <input type="hidden" name="id" value={i.id} />
-                          <button className="btn ghost small" type="submit">Cancel</button>
+                          <SubmitButton className="btn ghost small">Cancel</SubmitButton>
                         </form>
                       </td>
                     )}
@@ -145,7 +146,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 {Object.entries(ROLE_HELP).map(([k, v]) => <option key={k} value={k}>{ROLES[k]}: {v}</option>)}
               </select>
             </label>
-            <div style={{ alignSelf: "end" }}><button className="btn primary" type="submit">Save invite</button></div>
+            <div style={{ alignSelf: "end" }}><SubmitButton className="btn primary">Save invite</SubmitButton></div>
           </form>
           <p className="small muted">They sign up with this exact email address, confirm it, and land straight in {companyName}. No company set-up needed.</p>
         </section>

@@ -4,6 +4,7 @@ import { TempPassword } from "@/components/TempPassword";
 import { getContext } from "@/lib/company";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resetPassword, savePerson, turnOffMfa, unlockPerson } from "../../actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Person" };
 
@@ -60,16 +61,16 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         </fieldset>
         <label className="row" style={{ gap: 8 }}><input type="checkbox" name="can_view_restricted" defaultChecked={p.can_view_restricted} style={{ width: 20, minHeight: 20 }} /> May view restricted documents (their level must allow it too)</label>
         <label className="row" style={{ gap: 8 }}><input type="checkbox" name="must_change_password" defaultChecked={p.must_change_password} style={{ width: 20, minHeight: 20 }} /> Must choose a new password at next sign-in</label>
-        <div><button className="btn primary" type="submit">Save changes</button></div>
+        <div><SubmitButton className="btn primary">Save changes</SubmitButton></div>
       </form>
 
       <section className="card stack">
         <h2>Sign-in</h2>
         <p className="small">Authenticator code: <strong>{p.mfa_enabled ? "On" : "Off"}</strong> · Failed attempts: <strong>{lock?.attempts ?? 0}</strong>{isLocked ? " · Locked" : ""}</p>
         <div className="row">
-          <form action={resetPassword}><input type="hidden" name="id" value={p.id} /><button className="btn dark small" type="submit">Reset password</button></form>
-          {isLocked && <form action={unlockPerson}><input type="hidden" name="id" value={p.id} /><button className="btn ghost small" type="submit">Unlock now</button></form>}
-          {p.mfa_enabled && <form action={turnOffMfa}><input type="hidden" name="id" value={p.id} /><button className="btn ghost small" type="submit">Turn off authenticator code</button></form>}
+          <form action={resetPassword}><input type="hidden" name="id" value={p.id} /><SubmitButton className="btn dark small">Reset password</SubmitButton></form>
+          {isLocked && <form action={unlockPerson}><input type="hidden" name="id" value={p.id} /><SubmitButton className="btn ghost small">Unlock now</SubmitButton></form>}
+          {p.mfa_enabled && <form action={turnOffMfa}><input type="hidden" name="id" value={p.id} /><SubmitButton className="btn ghost small">Turn off authenticator code</SubmitButton></form>}
         </div>
         <p className="small muted">Resetting makes a temporary password for you to hand over, and they must choose their own at next sign-in.</p>
       </section>

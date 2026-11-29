@@ -4,6 +4,7 @@ import { getContext } from "@/lib/company";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { iamConfigured } from "@/lib/tagex/iam";
 import { addPerson, runImport } from "./actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Admin" };
 
@@ -48,7 +49,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {iamConfigured() ? (
             <form action={runImport}>
               <input type="hidden" name="mode" value="all" />
-              <button className="btn primary" type="submit">Copy users from Tagex now</button>
+              <SubmitButton className="btn primary" pendingText="Copying users…" slowAfter={5} slowText="Copying everyone from Tagex. This can take a minute or two.">Copy users from Tagex now</SubmitButton>
             </form>
           ) : (
             <p className="notice small">The Tagex read-only token (TAGEX_IAM_AIRTABLE_TOKEN) isn&apos;t set in Vercel.</p>
@@ -58,7 +59,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       <form className="row" action="/app/admin">
         <input name="q" defaultValue={q ?? ""} placeholder="Search by name or email" aria-label="Search people" style={{ maxWidth: 320 }} />
-        <button className="btn ghost small" type="submit">Search</button>
+        <SubmitButton className="btn ghost small" pendingText="Searching…">Search</SubmitButton>
         <span className="small muted">{rows.length} people</span>
       </form>
 
@@ -104,7 +105,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             ))}
           </fieldset>
           <p className="small muted">SYNxCRO makes a temporary password for you to hand over. They choose their own at first sign-in.</p>
-          <div><button className="btn primary" type="submit">Add person</button></div>
+          <div><SubmitButton className="btn primary">Add person</SubmitButton></div>
         </form>
       </section>
     </div>

@@ -3,6 +3,7 @@ import { PasswordInput } from "@/components/PasswordInput";
 import { Wordmark } from "@/components/Wordmark";
 import { isConfigured } from "@/lib/env";
 import { signIn, signUp } from "./actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Sign in" };
 
@@ -46,9 +47,9 @@ export default async function LoginPage({
                 <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" required />
               </label>
             )}
-            <button className="btn primary" type="submit">
+            <SubmitButton className="btn primary" pendingText={signup ? "Creating account…" : "Signing in…"}>
               {signup ? "Create account" : "Sign in"}
-            </button>
+            </SubmitButton>
           </form>
           {!signup && (
             <p className="small muted">

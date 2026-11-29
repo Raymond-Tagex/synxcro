@@ -1,6 +1,7 @@
 import { PasswordInput } from "@/components/PasswordInput";
 import { getContext } from "@/lib/company";
 import { changePassword } from "./actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "My account" };
 
@@ -30,7 +31,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <label className="field"><span>New password</span><PasswordInput name="password" label="New password" autoComplete="new-password" minLength={12} /></label>
           <label className="field"><span>New password again</span><PasswordInput name="confirm" label="New password again" autoComplete="new-password" minLength={12} /></label>
           <p className="small muted">At least 12 characters, with an uppercase letter, a lowercase letter and a digit.</p>
-          <div><button className="btn primary" type="submit">Change password</button></div>
+          <div><SubmitButton className="btn primary">Change password</SubmitButton></div>
         </form>
       )}
     </div>

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Wordmark } from "@/components/Wordmark";
 import { createClient } from "@/lib/supabase/server";
 import { createCompany } from "./actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Set up your company" };
 
@@ -44,9 +45,9 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
               <span>Company name</span>
               <input name="company" required minLength={2} placeholder="e.g. Tagex Energy" />
             </label>
-            <button className="btn primary" type="submit">
+            <SubmitButton className="btn primary">
               Create workspace
-            </button>
+            </SubmitButton>
           </form>
         </div>
       </section>

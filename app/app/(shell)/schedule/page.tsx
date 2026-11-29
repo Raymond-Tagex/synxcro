@@ -1,6 +1,7 @@
 import { Status, JOB_TYPES } from "@/components/Status";
 import { formatDate, getContext, todayISO } from "@/lib/company";
 import { createJob, setJobStatus } from "./actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Schedule" };
 
@@ -9,8 +10,91 @@ const NEXT: Record<string, { status: string; label: string }> = {
   in_progress: { status: "done", label: "Mark done" },
 };
 
-export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ message?: string; show?: string }> }) {
-  const { message, show } = await searchParams;
+function addDays(iso: string, n: number) {
+  const d = new Date(iso + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+function mondayOf(iso: string) {
+  const d = new Date(iso + "T00:00:00Z");
+  const back = (d.getUTCDay() + 6) % 7; // Monday = 0
+  return addDays(iso, -back);
+}
+
+function ViewTabs({ week }: { week: boolean }) {
+  return (
+    <div className="row" role="tablist" aria-label="Schedule view">
+      <a className={`btn small ${week ? "dark" : "ghost"}`} href="/app/schedule?view=week" aria-current={week ? "page" : undefined}>Week</a>
+      <a className={`btn small ${week ? "ghost" : "dark"}`} href="/app/schedule" aria-current={week ? undefined : "page"}>List</a>
+    </div>
+  );
+}
+
+async function WeekView({ start }: { start?: string }) {
+  const { supabase, hidden } = await getContext();
+  const today = todayISO();
+  const monday = mondayOf(start && /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : today);
+  const sunday = addDays(monday, 6);
+  const { data } = await supabase
+    .from("jobs")
+    .select("id, title, job_type, status, scheduled_date, start_time, crew, sites(name)")
+    .gte("scheduled_date", monday)
+    .lte("scheduled_date", sunday)
+    .order("start_time", { ascending: true, nullsFirst: true })
+    .limit(500);
+  const rows = (data ?? []) as any[];
+  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const siteName = (s: any) => (Array.isArray(s) ? s[0]?.name : s?.name) ?? "No site";
+  const hideCrew = hidden("jobs", "crew");
+  const label = (iso: string) =>
+    new Date(iso + "T00:00:00").toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" });
+
+  return (
+    <div className="stack">
+      <div className="pagehead">
+        <div>
+          <p className="label">Schedule · Week</p>
+          <h1>{label(monday)} – {label(sunday)}</h1>
+        </div>
+        <div className="row">
+          <a className="btn ghost small" href={`/app/schedule?view=week&start=${addDays(monday, -7)}`} aria-label="Previous week">← Previous</a>
+          <a className="btn ghost small" href="/app/schedule?view=week">This week</a>
+          <a className="btn ghost small" href={`/app/schedule?view=week&start=${addDays(monday, 7)}`} aria-label="Next week">Next →</a>
+          <ViewTabs week />
+        </div>
+      </div>
+      <div className="week">
+        {days.map((d) => {
+          const list = rows.filter((j) => j.scheduled_date === d);
+          return (
+            <section key={d} className={`day${d === today ? " today" : ""}`} aria-label={formatDate(d)}>
+              <h3>{formatDate(d)}{d === today ? " · Today" : ""}</h3>
+              {list.length === 0 && <p className="small muted">No jobs</p>}
+              {list.map((j) => (
+                <div key={j.id} className="wjob">
+                  <div className="small num muted">{j.start_time ? String(j.start_time).slice(0, 5) : "Any time"} · {JOB_TYPES[j.job_type]}</div>
+                  <strong>{j.title}</strong>
+                  <div className="small muted">{siteName(j.sites)}{j.crew && !hideCrew ? " · " + j.crew : ""}</div>
+                  <Status value={j.status} />
+                </div>
+              ))}
+            </section>
+          );
+        })}
+      </div>
+      <p className="small"><a href="/app/schedule#new">Add a job</a></p>
+    </div>
+  );
+}
+
+export default async function SchedulePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ message?: string; show?: string; view?: string; start?: string }>;
+}) {
+  const { message, show, view, start } = await searchParams;
+  if (view === "week") return <WeekView start={start} />;
   const { supabase, can, hidden } = await getContext();
   const today = todayISO();
   const past = show === "past";
@@ -46,9 +130,12 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           <p className="label">Schedule</p>
           <h1>{past ? "Past jobs" : "Upcoming jobs"}</h1>
         </div>
-        <a className="btn ghost small" href={past ? "/app/schedule" : "/app/schedule?show=past"}>
-          {past ? "Show upcoming" : "Show past jobs"}
-        </a>
+        <div className="row">
+          <a className="btn ghost small" href={past ? "/app/schedule" : "/app/schedule?show=past"}>
+            {past ? "Show upcoming" : "Show past jobs"}
+          </a>
+          <ViewTabs week={false} />
+        </div>
       </div>
       {message && <p className="notice error">{message}</p>}
 
@@ -75,7 +162,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                         <form action={setJobStatus}>
                           <input type="hidden" name="id" value={j.id} />
                           <input type="hidden" name="status" value={NEXT[j.status].status} />
-                          <button className="btn small dark" type="submit">{NEXT[j.status].label}</button>
+                          <SubmitButton className="btn small dark">{NEXT[j.status].label}</SubmitButton>
                         </form>
                       )}
                     </td>
@@ -107,7 +194,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             <label className="field"><span>Date</span><input name="scheduled_date" type="date" defaultValue={today} /></label>
             <label className="field"><span>Start time</span><input name="start_time" type="time" /></label>
             <label className="field" style={{ gridColumn: "1 / -1" }}><span>Notes</span><textarea name="notes" rows={2} /></label>
-            <div><button className="btn primary" type="submit">Add job</button></div>
+            <div><SubmitButton className="btn primary">Add job</SubmitButton></div>
           </form>
         </section>
       )}

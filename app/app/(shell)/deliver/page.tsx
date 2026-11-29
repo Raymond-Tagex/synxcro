@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Status } from "@/components/Status";
 import { formatDate, getContext, todayISO } from "@/lib/company";
 import { createDelivery } from "./actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Deliver" };
 
@@ -78,7 +79,7 @@ export default async function DeliverPage({ searchParams }: { searchParams: Prom
               </div>
             ))}
             <label className="field"><span>Notes</span><textarea name="notes" rows={2} /></label>
-            <div><button className="btn primary" type="submit">Add delivery</button></div>
+            <div><SubmitButton className="btn primary">Add delivery</SubmitButton></div>
           </form>
         </section>
       )}

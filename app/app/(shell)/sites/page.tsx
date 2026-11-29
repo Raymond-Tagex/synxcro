@@ -1,5 +1,6 @@
 import { getContext } from "@/lib/company";
 import { createClientRecord, createSite } from "./actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Clients & sites" };
 
@@ -52,7 +53,7 @@ export default async function SitesPage({ searchParams }: { searchParams: Promis
               </label>
               <label className="field"><span>Address</span><input name="address" /></label>
               <label className="field"><span>Notes (access, gate code)</span><textarea name="notes" rows={2} /></label>
-              <div><button className="btn primary" type="submit">Add site</button></div>
+              <div><SubmitButton className="btn primary">Add site</SubmitButton></div>
             </form>
           )}
         </section>
@@ -76,7 +77,7 @@ export default async function SitesPage({ searchParams }: { searchParams: Promis
               <label className="field"><span>Contact person</span><input name="contact_name" /></label>
               <label className="field"><span>Phone</span><input name="phone" type="tel" /></label>
               <label className="field"><span>Email</span><input name="email" type="email" /></label>
-              <div><button className="btn primary" type="submit">Add client</button></div>
+              <div><SubmitButton className="btn primary">Add client</SubmitButton></div>
             </form>
           )}
         </section>

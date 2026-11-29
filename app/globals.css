@@ -137,3 +137,11 @@ table.list td { padding: 12px 16px; border-top: 1px solid var(--line); vertical-
   .noprint { display: none !important; }
   .doc { margin: 0; border: none; border-radius: 0; padding: 0; max-width: none; }
 }
+
+/* Progress on action buttons */
+.submitwrap { display: inline-flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+button[aria-busy="true"] { cursor: progress; opacity: 0.85; display: inline-flex; align-items: center; gap: 8px; }
+.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; display: inline-block; animation: synx-spin 0.7s linear infinite; }
+.timer { font-variant-numeric: tabular-nums; font-weight: 600; }
+@keyframes synx-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getContext } from "@/lib/company";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createLevel } from "../actions";
+import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Access levels" };
 
@@ -47,7 +48,7 @@ export default async function LevelsPage({ searchParams }: { searchParams: Promi
               {((levels ?? []) as any[]).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           </label>
-          <div><button className="btn primary" type="submit">Create</button></div>
+          <div><SubmitButton className="btn primary">Create</SubmitButton></div>
         </form>
       </section>
     </div>
