@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Wordmark } from "@/components/Wordmark";
 import { isConfigured } from "@/lib/env";
 import { signIn, signUp } from "./actions";
@@ -37,13 +38,7 @@ export default async function LoginPage({
             </label>
             <label className="field">
               <span>Password</span>
-              <input
-                name="password"
-                type="password"
-                autoComplete={signup ? "new-password" : "current-password"}
-                minLength={signup ? 8 : undefined}
-                required
-              />
+              <PasswordInput autoComplete={signup ? "new-password" : "current-password"} minLength={signup ? 8 : undefined} />
             </label>
             {needCode && (
               <label className="field">
@@ -55,7 +50,12 @@ export default async function LoginPage({
               {signup ? "Create account" : "Sign in"}
             </button>
           </form>
-          {!signup && <p className="small muted">Tagex staff: use the same email and password as the Tagex apps.</p>}
+          {!signup && (
+            <p className="small muted">
+              Tagex staff: use the same email and password as the Tagex apps. Forgotten it? Use &quot;Forgot password?&quot; on
+              the Tagex app sign-in page, then sign in here with the new one.
+            </p>
+          )}
           <p className="small muted">
             {signup ? (
               <>
