@@ -42,6 +42,7 @@ export default async function DeliveryPage({
           <p className="muted">{site?.name ?? "No site"}{site?.address ? " · " + site.address : ""}{row.driver && !hideDriver ? " · Driver: " + row.driver : ""}</p>
         </div>
         <div className="row">
+          <a className="btn ghost small" href={`/print/delivery/${row.id}`}>Delivery note (PDF)</a>
           <Status value={row.status} />
           {row.status === "pending" && can("deliveries", "edit") && (
             <form action={dispatchDelivery}>
