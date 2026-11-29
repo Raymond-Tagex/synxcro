@@ -8,7 +8,8 @@ const STATUSES = ["planned", "in_progress", "done", "cancelled"];
 const TYPES = ["om", "ci", "residential", "general"];
 
 export async function createJob(formData: FormData) {
-  const { supabase, companyId } = await getContext();
+  const { supabase, companyId, can } = await getContext();
+  if (!can("jobs", "create")) redirect("/app/schedule?message=" + encodeURIComponent("Your role can't add jobs."));
   const title = String(formData.get("title") ?? "").trim();
   const jobType = String(formData.get("job_type") ?? "general");
   if (!title) redirect("/app/schedule?message=" + encodeURIComponent("Give the job a title."));
@@ -29,7 +30,8 @@ export async function createJob(formData: FormData) {
 }
 
 export async function setJobStatus(formData: FormData) {
-  const { supabase, companyId } = await getContext();
+  const { supabase, companyId, can } = await getContext();
+  if (!can("jobs", "edit")) return;
   const id = String(formData.get("id") ?? "");
   const status = String(formData.get("status") ?? "");
   if (!id || !STATUSES.includes(status)) return;

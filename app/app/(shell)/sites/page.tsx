@@ -5,12 +5,16 @@ export const metadata = { title: "Clients & sites" };
 
 export default async function SitesPage({ searchParams }: { searchParams: Promise<{ message?: string }> }) {
   const { message } = await searchParams;
-  const { supabase, role } = await getContext();
+  const { supabase, can, hidden } = await getContext();
   const [{ data: clients }, { data: sites }] = await Promise.all([
     supabase.from("clients").select("id, name, contact_name, phone, email").order("name"),
     supabase.from("sites").select("id, name, address, clients(name)").order("name"),
   ]);
-  const canEdit = role !== "viewer";
+  const canEdit = can("clients", "create");
+  const hideContact = hidden("clients", "contact_name");
+  const hidePhone = hidden("clients", "phone");
+  const hideEmail = hidden("clients", "email");
+  const hideAddress = hidden("clients", "address");
   const clientName = (c: any) => (Array.isArray(c) ? c[0]?.name : c?.name) ?? "—";
 
   return (
@@ -31,7 +35,7 @@ export default async function SitesPage({ searchParams }: { searchParams: Promis
               <tbody>
                 {(sites ?? []).length === 0 && <tr><td colSpan={3} className="muted">No sites yet.</td></tr>}
                 {(sites ?? []).map((s: any) => (
-                  <tr key={s.id}><td><strong>{s.name}</strong></td><td>{clientName(s.clients)}</td><td>{s.address ?? "—"}</td></tr>
+                  <tr key={s.id}><td><strong>{s.name}</strong></td><td>{clientName(s.clients)}</td><td>{hideAddress ? "Hidden" : s.address ?? "—"}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -60,7 +64,7 @@ export default async function SitesPage({ searchParams }: { searchParams: Promis
               <tbody>
                 {(clients ?? []).length === 0 && <tr><td colSpan={3} className="muted">No clients yet.</td></tr>}
                 {(clients ?? []).map((c: any) => (
-                  <tr key={c.id}><td><strong>{c.name}</strong>{c.email && <div className="small muted">{c.email}</div>}</td><td>{c.contact_name ?? "—"}</td><td>{c.phone ?? "—"}</td></tr>
+                  <tr key={c.id}><td><strong>{c.name}</strong>{c.email && !hideEmail && <div className="small muted">{c.email}</div>}</td><td>{hideContact ? "Hidden" : c.contact_name ?? "—"}</td><td>{hidePhone ? "Hidden" : c.phone ?? "—"}</td></tr>
                 ))}
               </tbody>
             </table>

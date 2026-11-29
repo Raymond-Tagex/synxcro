@@ -7,7 +7,7 @@ export const metadata = { title: "Deliver" };
 
 export default async function DeliverPage({ searchParams }: { searchParams: Promise<{ message?: string }> }) {
   const { message } = await searchParams;
-  const { supabase, role } = await getContext();
+  const { supabase, can, hidden } = await getContext();
   const [{ data: deliveries }, { data: sites }] = await Promise.all([
     supabase
       .from("deliveries")
@@ -18,7 +18,8 @@ export default async function DeliverPage({ searchParams }: { searchParams: Prom
   ]);
   const rows = (deliveries ?? []) as any[];
   const siteName = (s: any) => (Array.isArray(s) ? s[0]?.name : s?.name) ?? "No site";
-  const canEdit = role !== "viewer";
+  const canEdit = can("deliveries", "create");
+  const hideDriver = hidden("deliveries", "driver");
 
   return (
     <div className="stack">
@@ -44,7 +45,7 @@ export default async function DeliverPage({ searchParams }: { searchParams: Prom
                   <td>{formatDate(d.planned_date)}</td>
                   <td><Link href={`/app/deliver/${d.id}`}><strong>{d.reference || "Delivery"}</strong></Link></td>
                   <td>{siteName(d.sites)}</td>
-                  <td>{d.driver ?? "—"}</td>
+                  <td>{hideDriver ? "Hidden" : d.driver ?? "—"}</td>
                   <td className="num">{d.delivery_items?.length ?? 0}</td>
                   <td><Status value={d.status} /></td>
                 </tr>

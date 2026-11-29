@@ -16,7 +16,7 @@ export default async function DeliveryPage({
 }) {
   const { id } = await params;
   const { message } = await searchParams;
-  const { supabase, role } = await getContext();
+  const { supabase, can, hidden } = await getContext();
   const { data: d } = await supabase
     .from("deliveries")
     .select("id, reference, status, planned_date, driver, notes, sites(name, address), delivery_items(id, description, quantity, delivered_quantity), signoffs(received_by, signature, notes, signed_at)")
@@ -28,7 +28,9 @@ export default async function DeliveryPage({
   const site = Array.isArray(row.sites) ? row.sites[0] : row.sites;
   const signoff = Array.isArray(row.signoffs) ? row.signoffs[0] : row.signoffs;
   const items = (row.delivery_items ?? []) as any[];
-  const open = !signoff && role !== "viewer";
+  const open = !signoff && can("signoffs", "create");
+  const hideDriver = hidden("deliveries", "driver");
+  const hideNotes = hidden("deliveries", "notes");
 
   return (
     <div className="stack">
@@ -37,11 +39,11 @@ export default async function DeliveryPage({
         <div>
           <p className="label">Delivery · {formatDate(row.planned_date)}</p>
           <h1>{row.reference || "Delivery"}</h1>
-          <p className="muted">{site?.name ?? "No site"}{site?.address ? " · " + site.address : ""}{row.driver ? " · Driver: " + row.driver : ""}</p>
+          <p className="muted">{site?.name ?? "No site"}{site?.address ? " · " + site.address : ""}{row.driver && !hideDriver ? " · Driver: " + row.driver : ""}</p>
         </div>
         <div className="row">
           <Status value={row.status} />
-          {row.status === "pending" && role !== "viewer" && (
+          {row.status === "pending" && can("deliveries", "edit") && (
             <form action={dispatchDelivery}>
               <input type="hidden" name="id" value={row.id} />
               <button className="btn dark small" type="submit">Mark dispatched</button>
@@ -50,7 +52,7 @@ export default async function DeliveryPage({
         </div>
       </div>
       {message && <p className="notice error">{message}</p>}
-      {row.notes && <p className="notice">{row.notes}</p>}
+      {row.notes && !hideNotes && <p className="notice">{row.notes}</p>}
 
       <form className="stack" action={signOffDelivery}>
         <input type="hidden" name="id" value={row.id} />

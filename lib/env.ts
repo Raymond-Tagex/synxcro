@@ -4,5 +4,5 @@ export const SUPABASE_ANON_KEY =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
   "";
 
-/** True once the SYNxRO Supabase project is connected (env vars present). */
+/** True once the SYNxCRO Supabase project is connected (env vars present). */
 export const isConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);

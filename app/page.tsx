@@ -34,7 +34,7 @@ export default async function Home() {
       </section>
       <section className="right on-light">
         <div className="card stack">
-          <h2>Welcome to SYNxRO</h2>
+          <h2>Welcome to SYNxCRO</h2>
           {isConfigured ? (
             <>
               <p className="muted">Sign in to your company workspace, or create one.</p>
@@ -48,7 +48,7 @@ export default async function Home() {
           ) : (
             <>
               <p className="muted">
-                SYNxRO is deployed, but its database isn&apos;t connected yet. Add the Supabase integration to this Vercel
+                SYNxCRO is deployed, but its database isn&apos;t connected yet. Add the Supabase integration to this Vercel
                 project, run <code>supabase/migrations/0001_init.sql</code>, then redeploy.
               </p>
               <span className="pill pending">Setup needed</span>

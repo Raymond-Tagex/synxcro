@@ -1,6 +1,6 @@
--- SYNxRO: first database schema.
--- Run this once in the SYNxRO Supabase project (SQL Editor > New query > paste > Run).
--- It only creates new tables in the new SYNxRO database. It never touches Tagex's Airtable bases.
+-- SYNxCRO: first database schema.
+-- Run this once in the SYNxCRO Supabase project (SQL Editor > New query > paste > Run).
+-- It only creates new tables in the new SYNxCRO database. It never touches Tagex's Airtable bases.
 
 create extension if not exists pgcrypto;
 

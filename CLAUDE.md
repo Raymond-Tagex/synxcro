@@ -1,9 +1,9 @@
-# SYNxRO: notes for Claude
+# SYNxCRO: notes for Claude
 
 ## Hard rule: stay separate from the Tagex apps
-- This repo is the **only** place SYNxRO code lives: `C:\Projects\SYNxRO` and GitHub `Raymond-Tagex/synxro`.
+- This repo is the **only** place SYNxCRO code lives: `C:\Projects\SYNxCRO` and GitHub `Raymond-Tagex/synxro`.
 - **Never** edit, import from, deploy or change env vars on any other folder in `C:\Projects`, any other GitHub repo, or any other Vercel project. Those are the live Tagex apps, and they must not change.
-- SYNxRO data lives only in its own Supabase project. Do not connect to the Tagex Airtable bases. If Tagex data is needed later, write a one-way, read-only import script that copies it in, and never write back.
+- SYNxCRO data lives only in its own Supabase project. Do not connect to the Tagex Airtable bases. If Tagex data is needed later, write a one-way, read-only import script that copies it in, and never write back.
 
 ## Architecture
 - Next.js 15 App Router, server components and server actions. No client state library.
@@ -12,15 +12,21 @@
 - `lib/company.ts#getContext()` returns the user, their company, role and modules. Pages under `app/app/(shell)` use it.
 - Modules: `MODULES` in `lib/company.ts`. A module is visible when `ready` is true and the company's `modules` array includes it.
 
+## Tagex Identity (read-only)
+- Companies with `identity_provider = 'tagex_iam'` sign in through `lib/tagex/iam.ts`, which only READS the Tagex Identity & Access base (users `tblCIDKFtir7xQsr9`, access levels `tblkIysBGLDHaiXhI`). Never add an Airtable write.
+- `lib/tagex/permissions.ts` is a port of the Tagex permission engine (combineRoles, mergeRolePermissions, effectivePermissions). Keep it in step with the reference copy in the Tagex apps.
+- The merged permissions are stored on `memberships.permissions`. RLS enforces module + operation through `can_do(company, module, op)`; pages hide denied fields through `ctx.hidden(area, column)`.
+- Area-to-module map: `MODULE_KEYS` in `lib/company.ts`. Column-to-Tagex-field map: `FIELD_NAMES` in the same file.
+
 ## Database changes
 - Add a new numbered file in `supabase/migrations/` (e.g. `0002_projects.sql`). Never edit a migration that has already run.
 - Every new table needs `company_id`, RLS enabled, and the four policies (read, insert, update, delete).
 
 ## Brand
-- Colours and type tokens are in `app/globals.css` and match the "SYNxRO Brand" design system: night `#0E1626`, volt `#C5F03D` (with ink text only, never as text on light), copper `#F2713B`, circuit `#3348E0`.
-- Write the name as SYNxRO, with a lower-case x. Status always shows a word, never colour alone. Tap targets are at least 44px.
+- Colours and type tokens are in `app/globals.css` and match the "SYNxCRO Brand" design system: night `#0E1626`, volt `#C5F03D` (with ink text only, never as text on light), copper `#F2713B`, circuit `#3348E0`.
+- Write the name as SYNxCRO, with a lower-case x. Status always shows a word, never colour alone. Tap targets are at least 44px.
 
 ## Roadmap (one-month target: Tagex paying by 29 December 2026)
 1. Done: login, companies, Schedule, Deliver, clients and sites.
-2. Next: team invites by email, a week calendar view for Schedule, delivery note PDF, mobile polish.
+2. Done: team invites (Team page; joins on sign-in via accept_invites). Next: a week calendar view for Schedule, delivery note PDF, mobile polish.
 3. Then: billing (Paystack), Projects, Returns, Expenses, Docs.

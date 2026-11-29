@@ -8,10 +8,11 @@ export const metadata = { title: "Sign in" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mode?: string; message?: string }>;
+  searchParams: Promise<{ mode?: string; message?: string; email?: string; mfa?: string }>;
 }) {
-  const { mode, message } = await searchParams;
+  const { mode, message, email, mfa } = await searchParams;
   const signup = mode === "signup";
+  const needCode = mfa === "1";
 
   return (
     <main className="hero">
@@ -25,13 +26,14 @@ export default async function LoginPage({
       </section>
       <section className="right on-light">
         <div className="card stack">
-          <h2>{signup ? "Create an account" : "Sign in"}</h2>
-          {!isConfigured && <p className="notice error">The SYNxRO database isn&apos;t connected yet.</p>}
+          <h2>{signup ? "Create an account" : needCode ? "Enter your code" : "Sign in"}</h2>
+          {!isConfigured && <p className="notice error">The SYNxCRO database isn&apos;t connected yet.</p>}
           {message && <p className="notice">{message}</p>}
+          {needCode && <p className="small muted">Enter your password again and the 6-digit code from your authenticator app.</p>}
           <form className="form" action={signup ? signUp : signIn}>
             <label className="field">
               <span>Email</span>
-              <input name="email" type="email" autoComplete="email" required />
+              <input name="email" type="email" autoComplete="email" required defaultValue={email ?? ""} />
             </label>
             <label className="field">
               <span>Password</span>
@@ -43,10 +45,17 @@ export default async function LoginPage({
                 required
               />
             </label>
+            {needCode && (
+              <label className="field">
+                <span>Authentication code</span>
+                <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" required />
+              </label>
+            )}
             <button className="btn primary" type="submit">
               {signup ? "Create account" : "Sign in"}
             </button>
           </form>
+          {!signup && <p className="small muted">Tagex staff: use the same email and password as the Tagex apps.</p>}
           <p className="small muted">
             {signup ? (
               <>
@@ -54,7 +63,7 @@ export default async function LoginPage({
               </>
             ) : (
               <>
-                New to SYNxRO? <Link href="/login?mode=signup">Create an account</Link>
+                New company? <Link href="/login?mode=signup">Create an account</Link>
               </>
             )}
           </p>

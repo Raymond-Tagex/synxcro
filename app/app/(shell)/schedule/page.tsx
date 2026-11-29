@@ -11,7 +11,7 @@ const NEXT: Record<string, { status: string; label: string }> = {
 
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ message?: string; show?: string }> }) {
   const { message, show } = await searchParams;
-  const { supabase, role } = await getContext();
+  const { supabase, can, hidden } = await getContext();
   const today = todayISO();
   const past = show === "past";
 
@@ -34,7 +34,10 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     groups.set(key, [...(groups.get(key) ?? []), j]);
   }
   const siteName = (s: any) => (Array.isArray(s) ? s[0]?.name : s?.name) ?? "No site";
-  const canEdit = role !== "viewer";
+  const canCreate = can("jobs", "create");
+  const canEdit = can("jobs", "edit");
+  const hideCrew = hidden("jobs", "crew");
+  const hideNotes = hidden("jobs", "notes");
 
   return (
     <div className="stack">
@@ -62,10 +65,10 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                 {list.map((j) => (
                   <tr key={j.id}>
                     <td className="num">{j.start_time ? String(j.start_time).slice(0, 5) : "—"}</td>
-                    <td><strong>{j.title}</strong>{j.notes && <div className="small muted">{j.notes}</div>}</td>
+                    <td><strong>{j.title}</strong>{j.notes && !hideNotes && <div className="small muted">{j.notes}</div>}</td>
                     <td>{JOB_TYPES[j.job_type]}</td>
                     <td>{siteName(j.sites)}</td>
-                    <td>{j.crew ?? "—"}</td>
+                    <td>{hideCrew ? "Hidden" : j.crew ?? "—"}</td>
                     <td><Status value={j.status} /></td>
                     <td>
                       {canEdit && NEXT[j.status] && (
@@ -84,7 +87,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         </section>
       ))}
 
-      {canEdit && (
+      {canCreate && (
         <section id="new" className="card stack">
           <h2>New job</h2>
           <form className="form grid cols-2" action={createJob}>

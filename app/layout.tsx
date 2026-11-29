@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "SYNxRO", template: "%s · SYNxRO" },
+  title: { default: "SYNxCRO", template: "%s · SYNxCRO" },
   description: "Field operations in sync for South African contractors.",
 };
 

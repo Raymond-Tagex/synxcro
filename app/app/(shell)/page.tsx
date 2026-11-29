@@ -5,7 +5,7 @@ import { getContext, todayISO, formatDate } from "@/lib/company";
 export const metadata = { title: "Today" };
 
 export default async function Today() {
-  const { supabase, companyName, fullName } = await getContext();
+  const { supabase, companyName, fullName, can } = await getContext();
   const today = todayISO();
 
   const [jobs, deliveries, openDeliveries] = await Promise.all([
@@ -26,8 +26,8 @@ export default async function Today() {
           <h1>{fullName ? `Morning, ${fullName.split(" ")[0]}` : companyName}</h1>
         </div>
         <div className="row">
-          <Link className="btn primary" href="/app/schedule#new">New job</Link>
-          <Link className="btn ghost" href="/app/deliver#new">New delivery</Link>
+          {can("jobs", "create") && <Link className="btn primary" href="/app/schedule#new">New job</Link>}
+          {can("deliveries", "create") && <Link className="btn ghost" href="/app/deliver#new">New delivery</Link>}
         </div>
       </div>
 

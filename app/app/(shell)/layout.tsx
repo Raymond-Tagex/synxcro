@@ -8,8 +8,12 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   const ctx = await getContext();
   const items = [
     { href: "/app", label: "Today", ready: true },
-    ...MODULES.map((m) => ({ href: m.href, label: m.label, ready: m.ready && ctx.modules.includes(m.key) })),
-    { href: "/app/sites", label: "Clients & sites", ready: true },
+    ...MODULES.filter((m) => !m.area || ctx.can(m.area, "view")).map((m) => ({
+      href: m.href,
+      label: m.label,
+      ready: m.ready && ctx.modules.includes(m.key),
+    })),
+    ...(ctx.can("clients", "view") ? [{ href: "/app/sites", label: "Clients & sites", ready: true }] : []),
     { href: "/app/team", label: "Team", ready: true },
   ];
   return (
@@ -23,6 +27,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
         <div className="who">
           <div style={{ color: "#EEF1EA", fontWeight: 600 }}>{ctx.companyName}</div>
           <div>{ctx.email}</div>
+          <div>{ctx.roleLabel}{ctx.source === "tagex_iam" ? " · Tagex login" : ""}</div>
           <form action={signOut}>
             <button type="submit">Sign out</button>
           </form>

@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { getContext } from "@/lib/company";
 
 export async function createDelivery(formData: FormData) {
-  const { supabase, companyId } = await getContext();
+  const { supabase, companyId, can } = await getContext();
+  if (!can("deliveries", "create")) redirect("/app/deliver?message=" + encodeURIComponent("Your role can't add deliveries."));
   const { data, error } = await supabase
     .from("deliveries")
     .insert({
@@ -34,7 +35,8 @@ export async function createDelivery(formData: FormData) {
 }
 
 export async function dispatchDelivery(formData: FormData) {
-  const { supabase, companyId } = await getContext();
+  const { supabase, companyId, can } = await getContext();
+  if (!can("deliveries", "edit")) return;
   const id = String(formData.get("id") ?? "");
   await supabase.from("deliveries").update({ status: "dispatched" }).eq("id", id).eq("company_id", companyId).eq("status", "pending");
   revalidatePath(`/app/deliver/${id}`);
@@ -42,8 +44,9 @@ export async function dispatchDelivery(formData: FormData) {
 }
 
 export async function signOffDelivery(formData: FormData) {
-  const { supabase, companyId } = await getContext();
+  const { supabase, companyId, can } = await getContext();
   const id = String(formData.get("id") ?? "");
+  if (!can("signoffs", "create")) redirect(`/app/deliver/${id}?message=` + encodeURIComponent("Your role can't sign off deliveries."));
   const receivedBy = String(formData.get("received_by") ?? "").trim();
   if (!receivedBy) redirect(`/app/deliver/${id}?message=` + encodeURIComponent("Enter the name of the person receiving the delivery."));
 

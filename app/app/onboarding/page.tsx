@@ -14,6 +14,8 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
   if (!user) redirect("/login");
   const { count } = await supabase.from("memberships").select("company_id", { count: "exact", head: true }).eq("user_id", user.id);
   if ((count ?? 0) > 0) redirect("/app");
+  const { data: joined } = await supabase.rpc("accept_invites");
+  if (typeof joined === "number" && joined > 0) redirect("/app");
 
   return (
     <main className="hero">
@@ -29,6 +31,9 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
         <div className="card stack">
           <h2>Set up your company</h2>
           <p className="muted small">You&apos;ll be the owner. Schedule and Deliver are switched on to start with.</p>
+          <p className="notice small">
+            Joining your employer&apos;s SYNxCRO? Don&apos;t create a company. Ask them to invite <strong>{user.email}</strong> from their Team page, then reload this page.
+          </p>
           {message && <p className="notice error">{message}</p>}
           <form className="form" action={createCompany}>
             <label className="field">
