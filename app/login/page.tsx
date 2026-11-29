@@ -52,8 +52,7 @@ export default async function LoginPage({
           </form>
           {!signup && (
             <p className="small muted">
-              Tagex staff: use the same email and password as the Tagex apps. Forgotten it? Use &quot;Forgot password?&quot; on
-              the Tagex app sign-in page, then sign in here with the new one.
+              Tagex staff: use your Tagex email and password. Forgotten it? Ask a SYNxCRO Admin to reset it for you.
             </p>
           )}
           <p className="small muted">

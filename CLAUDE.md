@@ -18,6 +18,12 @@
 - The merged permissions are stored on `memberships.permissions`. RLS enforces module + operation through `can_do(company, module, op)`; pages hide denied fields through `ctx.hidden(area, column)`.
 - Area-to-module map: `MODULE_KEYS` in `lib/company.ts`. Column-to-Tagex-field map: `FIELD_NAMES` in the same file.
 
+## SYNxCRO user directory (own copy)
+- Companies with `identity_provider = 'directory'` keep their own users: tables `people`, `access_levels`, `person_levels`, `credentials` (migration 0004). `credentials` has RLS on and no policies: only the service-role client touches it.
+- `lib/tagex/import.ts` copies users and Access Levels from Tagex once (read-only on Airtable). After that, SYNxCRO is the source of truth; Admin manages everything at `/app/admin`.
+- Passwords use the Tagex scrypt format (`lib/passwords.ts`), so imported hashes keep working. Sign-in: `signInWithDirectory` in `app/login/actions.ts`.
+- `lib/directory.ts` `syncPerson` writes the effective permissions into `memberships` (source 'directory'); call it after any change to a person or level. Never let the last active Admin be removed (`activeAdminCount`).
+
 ## Database changes
 - Add a new numbered file in `supabase/migrations/` (e.g. `0002_projects.sql`). Never edit a migration that has already run.
 - Every new table needs `company_id`, RLS enabled, and the four policies (read, insert, update, delete).

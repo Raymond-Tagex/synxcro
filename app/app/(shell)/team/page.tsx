@@ -20,7 +20,7 @@ const ROLE_HELP: Record<string, string> = {
 export default async function TeamPage({ searchParams }: { searchParams: Promise<{ message?: string; invited?: string }> }) {
   const { message, invited } = await searchParams;
   const { supabase, companyName, userId, role, source, canManageUsers } = await getContext();
-  const tagex = source === "tagex_iam";
+  const tagex = source !== "synxcro";
   const [{ data: members }, { data: invites }] = await Promise.all([
     supabase.from("memberships").select("*").order("created_at"),
     supabase.from("invites").select("id, email, full_name, role, created_at").is("accepted_at", null).order("created_at", { ascending: false }),
@@ -44,8 +44,10 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       {message && <p className="notice error">{message}</p>}
       {tagex && (
         <p className="notice small">
-          {companyName} signs in with the Tagex accounts. People, roles and access are managed in the Tagex Admin screen
-          (Identity &amp; Access). Changes reach SYNxCRO within 10 minutes, or at the person&apos;s next sign-in.
+          {source === "directory"
+            ? <>People, access levels and passwords for {companyName} are managed on the <a href="/app/admin">Admin</a> screen (Admins only).</>
+            : <>{companyName} signs in with the Tagex accounts. People, roles and access are managed in the Tagex Admin screen
+          (Identity &amp; Access). Changes reach SYNxCRO within 10 minutes, or at the person&apos;s next sign-in.</>}
         </p>
       )}
       {invited && (

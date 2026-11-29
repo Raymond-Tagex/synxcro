@@ -9,7 +9,7 @@ const back = (text: string) => redirect("/app/team?message=" + encodeURIComponen
 
 export async function inviteMember(formData: FormData) {
   const { supabase, companyId, canManageUsers, source } = await getContext();
-  if (source === "tagex_iam") back("Tagex staff are added in the Tagex Admin screen, not here.");
+  if (source !== "synxcro") back("People are added on the Admin screen, not here.");
   if (!canManageUsers) back("Your role can't invite people.");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const fullName = String(formData.get("full_name") ?? "").trim() || null;
@@ -34,7 +34,7 @@ export async function cancelInvite(formData: FormData) {
 
 export async function changeRole(formData: FormData) {
   const { supabase, companyId, role, userId, source } = await getContext();
-  if (source === "tagex_iam") return;
+  if (source !== "synxcro") return;
   const target = String(formData.get("user_id") ?? "");
   const newRole = String(formData.get("role") ?? "");
   if (role !== "owner" || target === userId || !ROLES.includes(newRole)) return;
@@ -44,7 +44,7 @@ export async function changeRole(formData: FormData) {
 
 export async function removeMember(formData: FormData) {
   const { supabase, companyId, role, userId, source } = await getContext();
-  if (source === "tagex_iam") return;
+  if (source !== "synxcro") return;
   const target = String(formData.get("user_id") ?? "");
   if (role !== "owner" || target === userId) return;
   await supabase.from("memberships").delete().eq("company_id", companyId).eq("user_id", target);

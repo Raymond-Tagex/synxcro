@@ -43,7 +43,7 @@ export type Context = {
   role: Role;
   roleLabel: string;
   fullName: string | null;
-  source: "synxcro" | "tagex_iam";
+  source: "synxcro" | "tagex_iam" | "directory";
   canManageUsers: boolean;
   can: (area: Area, op: Op) => boolean;
   /** True when this role may not read the given SYNxCRO column of the area. */
@@ -129,8 +129,8 @@ export async function getContext(): Promise<Context> {
     role,
     roleLabel: (membership.role_label as string | null) ?? role.charAt(0).toUpperCase() + role.slice(1),
     fullName: (membership.full_name as string | null) ?? null,
-    source: membership.source === "tagex_iam" ? "tagex_iam" : "synxcro",
-    canManageUsers: role === "owner" || membership.can_manage_users === true,
+    source: membership.source === "tagex_iam" || membership.source === "directory" ? membership.source : "synxcro",
+    canManageUsers: membership.permissions ? membership.can_manage_users === true : role === "owner" || role === "office",
     can: buildCan(role, permissions),
     hidden: buildHidden(permissions),
   };

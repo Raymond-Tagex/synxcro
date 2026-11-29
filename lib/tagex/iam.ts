@@ -130,3 +130,16 @@ export function simpleRoleFor(access: { canManageUsers: boolean; permissions: Pe
   if (rules.some((r) => r.edit || r.create)) return "office";
   return "viewer";
 }
+
+/** Every record in a table (read-only), following Airtable's paging. */
+export async function listAll(table: "users" | "levels") {
+  const id = table === "users" ? USERS() : LEVELS();
+  const out: IamUser[] = [];
+  let offset = "";
+  do {
+    const data = await airtable(`${id}?pageSize=100${offset ? `&offset=${encodeURIComponent(offset)}` : ""}`);
+    out.push(...(data.records ?? []));
+    offset = data.offset ?? "";
+  } while (offset);
+  return out;
+}

@@ -1,10 +1,11 @@
 "use server";
 
-import crypto from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { accessFor, loadPerson, syncPerson } from "@/lib/directory";
+import { startSession } from "@/lib/session-start";
 import { dummyVerify, findUserByEmail, iamConfigured, resolveAccess, verifyPassword, verifyTotp } from "@/lib/tagex/iam";
 import { audit, syncMembership } from "@/lib/tagex/session";
 
@@ -15,9 +16,11 @@ const LOCK_MINUTES = 15;
 function msg(text: string, extra = "") {
   return `/login?message=${encodeURIComponent(text)}${extra}`;
 }
+const mfaUrl = (email: string, text?: string) =>
+  `/login?mfa=1&email=${encodeURIComponent(email)}${text ? `&message=${encodeURIComponent(text)}` : ""}`;
 
-/** The company that owns this email's domain, if it signs in with the Tagex Identity base. */
-async function identityCompanyFor(email: string): Promise<string | null> {
+/** The company that owns this email's domain, and how it signs in. */
+async function companyForEmail(email: string): Promise<{ companyId: string; provider: string } | null> {
   const domain = email.split("@")[1]?.toLowerCase();
   if (!domain) return null;
   try {
@@ -25,7 +28,8 @@ async function identityCompanyFor(email: string): Promise<string | null> {
     const { data } = await admin.from("company_domains").select("company_id, companies(identity_provider)").eq("domain", domain).maybeSingle();
     const raw = (data as any)?.companies;
     const company = Array.isArray(raw) ? raw[0] : raw;
-    return company?.identity_provider === "tagex_iam" ? (data as any).company_id : null;
+    if (!data || !company || company.identity_provider === "synxcro") return null;
+    return { companyId: (data as any).company_id, provider: company.identity_provider };
   } catch {
     return null;
   }
@@ -49,6 +53,61 @@ async function lockedMinutes(email: string) {
   return until > Date.now() ? Math.ceil((until - Date.now()) / 60000) : 0;
 }
 
+/** Sign in against SYNxCRO's own directory (people imported from Tagex, then managed by the Admin). */
+async function signInWithDirectory(email: string, password: string, code: string, companyId: string, ip: string | null) {
+  const mins = await lockedMinutes(email);
+  if (mins) redirect(msg(`Too many failed attempts. Try again in ${mins} minute${mins === 1 ? "" : "s"}.`));
+
+  const admin = createAdminClient();
+  const { data: person } = await admin.from("people").select("*").eq("company_id", companyId).eq("email", email).maybeSingle();
+  const { data: cred } = person
+    ? await admin.from("credentials").select("password_hash, mfa_secret").eq("person_id", person.id).maybeSingle()
+    : { data: null as any };
+
+  if (!person || !cred?.password_hash) {
+    await dummyVerify(password);
+    await failure(email);
+    await audit({ email, companyId, action: "Login", result: "Denied", reason: person ? "no_password" : "no_such_user", ip });
+    redirect(msg(person?.status === "Invited" ? "Your account isn't set up yet. Ask your administrator for a temporary password." : GENERIC));
+  }
+
+  if (!(await verifyPassword(password, cred.password_hash))) {
+    await failure(email);
+    await audit({ email, companyId, action: "Login", result: "Denied", reason: "bad_password", ip });
+    redirect(msg(GENERIC));
+  }
+
+  if (person.status !== "Active") {
+    await audit({ email, companyId, action: "Login", result: "Denied", reason: "not_active", ip });
+    redirect(msg("This account is disabled. Contact your administrator."));
+  }
+
+  const loaded = await loadPerson(person.id);
+  if (!loaded || !accessFor(person, loaded.levels)) {
+    await audit({ email, companyId, action: "Login", result: "Denied", reason: "no_role", ip });
+    redirect(msg("This account has no access level assigned. Contact your administrator."));
+  }
+
+  if (person.mfa_enabled && cred.mfa_secret) {
+    if (!code) redirect(mfaUrl(email));
+    if (!verifyTotp(String(cred.mfa_secret), code)) {
+      await failure(email);
+      await audit({ email, companyId, action: "Login", result: "Denied", reason: "bad_mfa", ip });
+      redirect(mfaUrl(email, "That authentication code is not valid."));
+    }
+  }
+
+  const started = await startSession(email, person.full_name);
+  if (!started.userId) redirect(msg(started.error ?? "Could not sign you in."));
+
+  await admin.from("people").update({ auth_user_id: started.userId, last_login_at: new Date().toISOString() }).eq("id", person.id);
+  await syncPerson(person.id);
+  await admin.from("login_failures").delete().eq("email", email);
+  await audit({ email, companyId, action: "Login", result: "Allowed", ip });
+  redirect(person.must_change_password ? "/app/account?required=1" : "/app");
+}
+
+/** Before the import: sign in against the Tagex Identity base directly (read-only). */
 async function signInWithTagex(email: string, password: string, code: string, companyId: string, ip: string | null) {
   if (!iamConfigured()) redirect(msg("Tagex sign-in isn't switched on yet. Ask your administrator."));
 
@@ -65,61 +124,33 @@ async function signInWithTagex(email: string, password: string, code: string, co
   const f = user.fields;
 
   const tagexLock = f["Locked Until"] ? new Date(f["Locked Until"]).getTime() : 0;
-  if (tagexLock > Date.now()) {
-    await audit({ email, companyId, action: "Tagex login", result: "Denied", reason: "tagex_locked", ip });
-    redirect(msg("This account is locked in the Tagex apps. Try again later."));
-  }
+  if (tagexLock > Date.now()) redirect(msg("This account is locked in the Tagex apps. Try again later."));
 
   if (!(await verifyPassword(password, f["Password Hash"]))) {
     await failure(email);
     await audit({ email, companyId, action: "Tagex login", result: "Denied", reason: "bad_password", ip });
     redirect(msg(GENERIC));
   }
-
   if (f.Status !== "Active") {
-    await audit({ email, companyId, action: "Tagex login", result: "Denied", reason: "not_active", ip });
-    redirect(msg(f.Status === "Invited" ? "Finish setting up your Tagex account using your invitation link first." : `This account is ${String(f.Status || "not active").toLowerCase()}. Contact an administrator.`));
+    redirect(msg(f.Status === "Invited" ? "Finish setting up your Tagex account using your invitation link first." : "This account is not active. Contact an administrator."));
   }
-  if (f["Must Change Password"] === true) {
-    redirect(msg("Please sign in to a Tagex app and choose a new password first, then come back here."));
-  }
+  if (f["Must Change Password"] === true) redirect(msg("Please sign in to a Tagex app and choose a new password first, then come back here."));
 
   const access = await resolveAccess(user);
-  if (!access) {
-    await audit({ email, companyId, action: "Tagex login", result: "Denied", reason: "no_role", ip });
-    redirect(msg("This account has no access level assigned. Contact an administrator."));
-  }
+  if (!access) redirect(msg("This account has no access level assigned. Contact an administrator."));
 
   if (f["MFA Enabled"] === true && f["MFA Secret"]) {
-    if (!code) redirect(`/login?mfa=1&email=${encodeURIComponent(email)}`);
+    if (!code) redirect(mfaUrl(email));
     if (!verifyTotp(String(f["MFA Secret"]), code)) {
       await failure(email);
-      await audit({ email, companyId, action: "Tagex login", result: "Denied", reason: "bad_mfa", ip });
-      redirect(`/login?mfa=1&email=${encodeURIComponent(email)}&message=${encodeURIComponent("That authentication code is not valid.")}`);
+      redirect(mfaUrl(email, "That authentication code is not valid."));
     }
   }
 
-  // Tagex has said yes. Give the person a SYNxCRO session for the same email.
-  const admin = createAdminClient();
-  const created = await admin.auth.admin.createUser({
-    email,
-    email_confirm: true,
-    password: crypto.randomBytes(32).toString("base64url"), // never used: Tagex staff always sign in through Tagex
-    user_metadata: { full_name: f["Full Name"] || null, identity: "tagex_iam" },
-  });
-  if (created.error && !/already|registered|exists/i.test(created.error.message)) redirect(msg(created.error.message));
-
-  const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
-  const tokenHash = link.data?.properties?.hashed_token;
-  const authUserId = link.data?.user?.id;
-  if (link.error || !tokenHash || !authUserId) redirect(msg("Could not start your session. Please try again."));
-
-  const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: tokenHash });
-  if (error) redirect(msg(error.message));
-
-  await syncMembership(authUserId, companyId, user, access);
-  await admin.from("login_failures").delete().eq("email", email);
+  const started = await startSession(email, f["Full Name"] || null);
+  if (!started.userId) redirect(msg(started.error ?? "Could not sign you in."));
+  await syncMembership(started.userId, companyId, user, access);
+  await createAdminClient().from("login_failures").delete().eq("email", email);
   await audit({ email, companyId, action: "Tagex login", result: "Allowed", ip });
   redirect("/app");
 }
@@ -133,8 +164,9 @@ export async function signIn(formData: FormData) {
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
 
-  const tagexCompany = await identityCompanyFor(email);
-  if (tagexCompany) await signInWithTagex(email, password, code, tagexCompany, ip);
+  const company = await companyForEmail(email);
+  if (company?.provider === "directory") await signInWithDirectory(email, password, code, company.companyId, ip);
+  if (company?.provider === "tagex_iam") await signInWithTagex(email, password, code, company.companyId, ip);
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -145,8 +177,8 @@ export async function signIn(formData: FormData) {
 export async function signUp(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
-  if (await identityCompanyFor(email)) {
-    redirect(msg("Your company signs in with its existing accounts. Use your usual email and password on the sign-in page."));
+  if (await companyForEmail(email)) {
+    redirect(msg("Your company's administrator creates your account. Sign in with the details they gave you."));
   }
   if (password.length < 8) redirect(`/login?mode=signup&message=${encodeURIComponent("Use a password of at least 8 characters.")}`);
 

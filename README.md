@@ -44,6 +44,13 @@ Setup, once:
 
 Access Level modules used by SYNxCRO: `clients` (clients and sites), `site_visits` (Schedule), `delivery_notes` and `delivery_lines` (Deliver), `signatures` (on-site sign-off).
 
+## User directory: Admin manages everyone in SYNxCRO
+
+1. In Supabase > SQL Editor, run `supabase/migrations/0004_directory.sql`.
+2. Sign in as an Admin and open **Admin** > **Copy users from Tagex now**. This copies every user and Access Level, with their current passwords and authenticator codes. Airtable is only read.
+3. From then on, people sign in against SYNxCRO, and Admins add people, change access levels, reset passwords, unlock accounts and turn off authenticator codes on the Admin screen. Changes in the Tagex apps no longer reach SYNxCRO.
+4. Optional: once the copy is done, remove `TAGEX_IAM_AIRTABLE_TOKEN` from Vercel.
+
 ## Working on it locally
 
 ```bash

@@ -15,6 +15,8 @@ export default async function ShellLayout({ children }: { children: React.ReactN
     })),
     ...(ctx.can("clients", "view") ? [{ href: "/app/sites", label: "Clients & sites", ready: true }] : []),
     { href: "/app/team", label: "Team", ready: true },
+    ...(ctx.canManageUsers && ctx.source !== "tagex_iam" ? [{ href: "/app/admin", label: "Admin", ready: true }] : []),
+    { href: "/app/account", label: "My account", ready: true },
   ];
   return (
     <div className="shell">

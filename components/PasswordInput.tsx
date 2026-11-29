@@ -3,17 +3,17 @@
 import { useState } from "react";
 
 /** Password box with a Show/Hide button, so people can check what they typed. */
-export function PasswordInput({ autoComplete, minLength }: { autoComplete: string; minLength?: number }) {
+export function PasswordInput({ autoComplete, minLength, name = "password", label = "Password" }: { autoComplete: string; minLength?: number; name?: string; label?: string; required?: boolean }) {
   const [show, setShow] = useState(false);
   return (
     <div className="row" style={{ flexWrap: "nowrap", gap: 8 }}>
       <input
-        name="password"
+        name={name}
         type={show ? "text" : "password"}
         autoComplete={autoComplete}
         minLength={minLength}
         required
-        aria-label="Password"
+        aria-label={label}
       />
       <button
         type="button"
