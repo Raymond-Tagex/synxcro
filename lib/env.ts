@@ -1,0 +1,8 @@
+export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+export const SUPABASE_ANON_KEY =
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+  "";
+
+/** True once the SYNxRO Supabase project is connected (env vars present). */
+export const isConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
