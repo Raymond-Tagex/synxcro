@@ -41,7 +41,10 @@ h3 { font-size: 18px; }
 .on-light .wordmark .x { background: var(--volt); color: var(--on-volt); border-radius: 4px; padding: 0 2px; }
 
 /* App shell */
-.shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+/* minmax(0, 1fr) and min-width: 0 let the page shrink to the screen: a plain 1fr column grows to its widest
+   content, so one wide table or form made every page wider than a phone. Wide tables scroll inside .tablewrap. */
+.shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh; }
+.shell > *, .grid > *, .form > *, .stack > *, .field { min-width: 0; }
 .side { background: var(--night); color: #EEF1EA; padding: 24px 16px; display: flex; flex-direction: column; gap: 24px; }
 .brand { display: flex; align-items: center; gap: 10px; color: #EEF1EA; text-decoration: none; font-size: 22px; }
 .brand img { width: 32px; height: 32px; }
@@ -67,7 +70,7 @@ h3 { font-size: 18px; }
 .pagehead { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
 
 @media (max-width: 800px) {
-  .shell { grid-template-columns: 1fr; }
+  .shell { grid-template-columns: minmax(0, 1fr); }
   .side { padding: 12px 16px; gap: 12px; }
   .nav { flex-direction: row; overflow-x: auto; }
   .nav a, .nav-cat { white-space: nowrap; width: auto; }
@@ -81,8 +84,8 @@ h3 { font-size: 18px; }
 /* Surfaces */
 .card { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 24px; }
 .grid { display: grid; gap: 16px; }
-.grid.cols-3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-.grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.grid.cols-3 { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+.grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
 .stat .value { font-family: var(--font-display); font-size: 40px; font-weight: 700; }
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -92,6 +95,7 @@ form.form { display: grid; gap: 12px; }
 .field { display: grid; gap: 4px; }
 .field span { font-size: 13px; font-weight: 600; color: var(--muted); }
 input, select, textarea { font: inherit; color: var(--ink); background: var(--surface-sunk); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; min-height: 44px; width: 100%; }
+select { max-width: 100%; min-width: 0; }
 input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible { outline: 2px solid var(--circuit); outline-offset: 2px; }
 .btn { font: inherit; font-weight: 600; border-radius: var(--radius-md); padding: 10px 18px; min-height: 44px; border: 1px solid transparent; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .btn.primary { background: var(--volt); color: var(--on-volt); }
