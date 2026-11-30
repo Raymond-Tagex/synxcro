@@ -64,6 +64,21 @@ export function returnable(items: any[], returnLines: { delivery_item_id: string
     });
 }
 
+/**
+ * The stock return template (Excel). The user fills in Qty Returning (and a note if they like); the rest is there
+ * so they can see what each line is. Uploading matches each row to the delivery note by Stock Code, then Description.
+ */
+export const RETURN_TEMPLATE_HEADINGS = ["Stock Code", "Description", "Unit", "Serial Number", "Delivered", "Left to return", "Qty Returning", "Note"] as const;
+export const RETURN_TEMPLATE_INPUT_COLUMNS = [6, 7];
+
+/** Headings accepted on upload, so a sheet made by hand or from the stock export also works. */
+export const RETURN_UPLOAD_HEADINGS = {
+  code: ["stock code", "code", "item code", "palladium stock code", "product code", "sku"],
+  description: ["description", "item description", "product name", "name", "item"],
+  qty: ["qty returning", "qty", "quantity", "qty returned", "return qty", "returning", "qty to return"],
+  note: ["note", "notes", "line note", "comment"],
+} as const;
+
 /** Rand, as on the paperwork. */
 export const rand = (n: number | null | undefined) =>
   n === null || n === undefined ? "—" : "R " + Number(n).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ReturnUpload } from "@/components/ReturnUpload";
 import { SubmitButton } from "@/components/SubmitButton";
 import { getContext } from "@/lib/company";
 import { RETURNABLE_DN, RETURN_REASONS } from "@/lib/warehouse/returns";
@@ -68,6 +69,11 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
       ) : !anyLeft ? (
         <p className="notice">Everything delivered on {note.dn_number} is already on other returns. Nothing is left to return.</p>
       ) : (
+        <>
+        <ReturnUpload
+          lines={lines.map((l) => ({ id: l.id, code: l.code, description: l.description, left: l.left }))}
+          templateHref={`/api/returns/template?dn=${note.id}`}
+        />
         <form action={createReturn} className="stack">
           <input type="hidden" name="delivery_id" value={note.id} />
           <p className="small muted">The SRN number is issued when you save. Enter what is coming back on each line; leave a line blank if none of it is.</p>
@@ -110,6 +116,7 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
             <div><SubmitButton pendingText="Raising return…">Raise return</SubmitButton></div>
           </div>
         </form>
+        </>
       )}
     </div>
   );

@@ -43,6 +43,10 @@ Follows Tagex `api/_lib/stockreturn.js`. Rules in `lib/warehouse/returns.ts`, ac
 - Received by someone other than the raiser: every line counted (0 allowed, never more than returned), condition and where it goes;
   only Good stock goes Back to Stock, which is the credit at the note's unit cost. Closed with the stock system's reference.
   Cancelled while Submitted by the raiser or an Admin, with a reason. Every step is written to the return log.
+- Fill from Excel on Raise a return: "Download template" (`/api/returns/template?dn=`, an .xlsx pre-filled with the note's lines
+  and what is left; the user fills Qty Returning and Note) and "Upload filled template" (.xlsx or .csv, read in the browser by
+  `lib/sheet-read.ts`, matched by Stock Code then Description; fills the form, saves nothing). No spreadsheet library:
+  `lib/xlsx-write.ts` writes the workbook with node zlib.
 - The delivery note lists its returns and offers "Raise a return". Not yet: a printed return note, and job card / costing links.
 
 ## Not built yet (next, in this order)
