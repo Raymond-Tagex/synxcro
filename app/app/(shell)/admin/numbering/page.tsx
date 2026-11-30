@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { saveNumbering } from "../actions";
 
 export const metadata = { title: "Numbering" };
-const TYPES: DocType[] = ["SR", "PS", "DN", "JC"];
+const TYPES: DocType[] = ["SR", "PS", "DN", "JC", "SRN"];
 const example = (t: DocType, n: number) => {
   const d = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Johannesburg" });
   return t === "DN" ? `DN-${d.replace(/-/g, "")}-${String(n).padStart(3, "0")}` : `${t}-${d.slice(0, 4)}-${String(n).padStart(5, "0")}`;

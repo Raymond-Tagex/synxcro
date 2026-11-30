@@ -5,6 +5,7 @@ import { DocStatus } from "@/components/DocStatus";
 import { SubmitButton } from "@/components/SubmitButton";
 import { formatDate, getContext } from "@/lib/company";
 import { AWAITING_CLOSE, CANCELLABLE, DECLARATIONS, ROLES, VARIANCE_REASONS, signaturesByRole, type SignRole } from "@/lib/warehouse/delivery";
+import { RETURNABLE_DN, rand } from "@/lib/warehouse/returns";
 import { cancelDelivery, closeDelivery, saveTransferRef, signDelivery } from "../actions";
 
 export const metadata = { title: "Delivery" };
@@ -53,6 +54,13 @@ export default async function DeliveryPage({
   const firstOpen = ROLES.find((r) => mayRole[r]);
   const missing = ROLES.filter((r) => !signed[r]);
   const anyVariance = items.some((it) => it.delivered_quantity !== null && Number(it.delivered_quantity) !== Number(it.quantity));
+  // Stock that came back from site against this note.
+  const canSeeReturns = can("returns", "view");
+  const { data: returnRows } = canSeeReturns
+    ? await supabase.from("stock_returns").select("id, number, status, reason, credit_value, submitted_at").eq("delivery_id", row.id).order("submitted_at")
+    : { data: [] as any[] };
+  const returns = (returnRows ?? []) as any[];
+  const mayReturn = can("returns", "create") && (RETURNABLE_DN as readonly string[]).includes(status);
 
   return (
     <div className="stack">
@@ -211,6 +219,25 @@ export default async function DeliveryPage({
         ))}
         {!canSign && live && missing.length > 0 && <p className="small muted">Your role can't sign delivery notes.</p>}
       </section>
+
+      {canSeeReturns && (returns.length > 0 || mayReturn) && (
+        <section className="card stack" style={{ gap: 8 }}>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <h2>Stock returns</h2>
+            {mayReturn && <Link className="btn ghost small" href={`/app/returns/new?dn=${row.id}`}>Raise a return</Link>}
+          </div>
+          {returns.length === 0 ? (
+            <p className="small muted">Nothing has come back against this note.</p>
+          ) : (
+            returns.map((rt) => (
+              <div key={rt.id} className="row" style={{ justifyContent: "space-between" }}>
+                <span><Link href={`/app/returns/${rt.id}`}><strong>{rt.number}</strong></Link> · {rt.reason}{rt.status === "Received" || rt.status === "Closed" ? ` · credit ${rand(rt.credit_value)}` : ""}</span>
+                <DocStatus value={rt.status} />
+              </div>
+            ))
+          )}
+        </section>
+      )}
 
       {canEdit && AWAITING_CLOSE.includes(status as any) && (
         <section className="card stack">

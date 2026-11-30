@@ -34,11 +34,21 @@ Follows the Tagex code (`mod-delivery.js`, `dn-copies.js`), not the older summar
 - Delivery list views: Open, Proof of delivery outstanding, Signed for awaiting close, Closed, Cancelled, All.
 - Not yet: the installer signing on their own phone through a link, and an Admin replacing a signature (columns `replaced_at` / `replaced_reason` are ready).
 
+## Stock returns (migration `0009_stock_returns.sql`)
+Follows Tagex `api/_lib/stockreturn.js`. Rules in `lib/warehouse/returns.ts`, actions in `app/app/(shell)/returns/actions.ts`.
+- SRN-2026-50001 from `next_doc_number()` (Admin -> Numbering). Tables `stock_returns`, `stock_return_lines`; access-level keys
+  `stock_returns`, `stock_return_lines` (tick them on the levels that need Returns); deletes refused by policy.
+- Raised against a note that reached site (Delivered, Partially Delivered, Closed), per line for no more than is left
+  (delivered less other returns; a submitted return holds what it said, a received one what was counted). Reason and who brought it back.
+- Received by someone other than the raiser: every line counted (0 allowed, never more than returned), condition and where it goes;
+  only Good stock goes Back to Stock, which is the credit at the note's unit cost. Closed with the stock system's reference.
+  Cancelled while Submitted by the raiser or an Admin, with a reason. Every step is written to the return log.
+- The delivery note lists its returns and offers "Raise a return". Not yet: a printed return note, and job card / costing links.
+
 ## Not built yet (next, in this order)
-1. Stock returns against a delivery note (Tagex `api/_lib/stockreturn.js`, `mod-returns.js`).
-2. Warehouse reports (Tagex `mod-reports.js`, `mod-dashboard.js`, `bomreport.js`, `clientsreport.js`): today's issues, by job card, serialised equipment, unmatched items, variances.
-3. TAGEX BOM / purchase orders / receiving, costing.
-4. Then the O&M chain: scheduler, tickets, job cards and their reports (`C:\Projects\om-jc-logistics`).
+1. Warehouse reports (Tagex `mod-reports.js`, `mod-dashboard.js`, `bomreport.js`, `clientsreport.js`): today's issues, by job card, serialised equipment, unmatched items, variances.
+2. TAGEX BOM / purchase orders / receiving, costing.
+3. Then the O&M chain: scheduler, tickets, job cards and their reports (`C:\Projects\om-jc-logistics`).
 
 ## Verified on the live site (30 Nov 2026)
 The SR -> PS -> DN chain was clicked through end to end on synxcro.vercel.app (SR-2026-50001, PS-2026-50001, DN-20261130-501 are

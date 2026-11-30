@@ -29,7 +29,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
         ...page(ctx.can("requests", "view"), "/app/requests", "Stock requests"),
         ...page(ctx.can("slips", "view"), "/app/picking", "Picking slips"),
         ...mod("deliver", "Deliveries"),
-        ...mod("returns"),
+        ...page(ctx.can("returns", "view"), "/app/returns", "Returns"),
         ...page(ctx.can("stock", "view"), "/app/stock", "Catalogue"),
       ],
     },

@@ -4,7 +4,7 @@ const TONE: Record<string, string> = {
   Checked: "dispatched", Picked: "delivered", Short: "partial", "Stock Check Only": "done",
   "Converted To Picking Slip": "done", "Converted To Delivery Note": "done", Cancelled: "cancelled",
   "Ready for Delivery": "pending", "Out for Delivery": "dispatched", Delivered: "delivered", "Partially Delivered": "partial",
-  Rejected: "failed", Closed: "done",
+  Rejected: "failed", Closed: "done", Received: "delivered",
 };
 export function DocStatus({ value }: { value: string }) {
   return <span className={`pill ${TONE[value] ?? ""}`}>{value}</span>;

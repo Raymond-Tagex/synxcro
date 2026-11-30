@@ -17,6 +17,8 @@ export const MODULE_KEYS = {
   request_lines: "stock_request_items",
   slips: "picking_slips",
   slip_lines: "picking_slip_items",
+  returns: "stock_returns",
+  return_lines: "stock_return_lines",
 } as const;
 export type Area = keyof typeof MODULE_KEYS;
 
@@ -145,7 +147,6 @@ export const MODULES = [
   { key: "schedule", label: "Schedule", href: "/app/schedule", ready: true, area: "jobs" as Area, blurb: "Every crew, every site, on one calendar." },
   { key: "deliver", label: "Deliver", href: "/app/deliver", ready: true, area: "deliveries" as Area, blurb: "Dispatch to on-site sign-off." },
   { key: "projects", label: "Projects", href: "/app/projects", ready: false, area: null, blurb: "Residential and commercial project control." },
-  { key: "returns", label: "Returns", href: "/app/returns", ready: false, area: null, blurb: "RMA tracking from site to supplier." },
   { key: "bom", label: "BOM", href: "/app/bom", ready: false, area: null, blurb: "What a checked stock request leaves to be bought, per job." },
   { key: "other-requests", label: "Other requests", href: "/app/other-requests", ready: false, area: null, blurb: "Tools, PPE, training and stationery that belong to no job." },
   { key: "costing", label: "Costing", href: "/app/costing", ready: false, area: null, blurb: "Budget, quote and actual cost per job." },
