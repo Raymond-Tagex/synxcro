@@ -4,6 +4,7 @@ import { Wordmark } from "@/components/Wordmark";
 import { isConfigured } from "@/lib/env";
 import { signIn, signUp } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
+import { CleanUrl } from "@/components/CleanUrl";
 
 export const metadata = { title: "Sign in" };
 
@@ -30,6 +31,7 @@ export default async function LoginPage({
         <div className="card stack">
           <h2>{signup ? "Create an account" : needCode ? "Enter your code" : "Sign in"}</h2>
           {!isConfigured && <p className="notice error">The SYNxCRO database isn&apos;t connected yet.</p>}
+          <CleanUrl keep={needCode ? ["mode", "mfa", "email"] : ["mode"]} />
           {message && <p className="notice">{message}</p>}
           {needCode && <p className="small muted">Enter your password again and the 6-digit code from your authenticator app.</p>}
           <form className="form" action={signup ? signUp : signIn}>
