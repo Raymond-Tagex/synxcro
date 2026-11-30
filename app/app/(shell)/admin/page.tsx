@@ -33,6 +33,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
         <div className="row">
           <Link className="btn ghost small" href="/app/admin/levels">Access levels</Link>
+          <Link className="btn ghost small" href="/app/admin/numbering">Numbering</Link>
         </div>
       </div>
       {message && <p className="notice error">{message}</p>}

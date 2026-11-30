@@ -1,0 +1,28 @@
+# SYNxCRO handover (30 Nov 2026)
+
+Read `CLAUDE.md` first: its rules are not negotiable (separate from the Tagex apps, never write to Airtable, nothing deleted).
+
+## Live and working
+- Next.js 15 + Supabase (via Vercel Marketplace), deployed at synxcro.vercel.app from GitHub `Raymond-Tagex/synxcro` (push to `main` deploys).
+- Sign-in: SYNxCRO's own user directory (`people`, `access_levels`, `credentials`), copied once from the Tagex Identity base. Tagex scrypt password hashes and TOTP carry over. Sign-in finds a person by exact email first, then by email domain (`company_domains`).
+- Admin (`/app/admin`, only people with an Admin level): people, access levels (module x operation matrix, same keys as Tagex), reset password, unlock, turn off MFA, copy from Tagex, numbering.
+- Schedule (jobs with week view), Deliver (delivery notes, sign-off, printable note), Clients & sites, Team, My account.
+- Every action button shows a spinner and a running timer (`components/SubmitButton.tsx`).
+
+## Just built (migration `0005_warehouse.sql` must be run in Supabase)
+Warehouse chain, matching the Tagex delivery app (`C:\Projects\dl-deploy`, read-only reference):
+- **Numbering** (`next_doc_number` in SQL, `lib/numbers.ts`): SR-2026-50001, PS-2026-50001, JC-2026-50001, DN-20261130-501. Own range so paper never clashes with the Tagex apps. Admin -> Numbering sets the start numbers. Job card numbers are automatic; an Admin may type one.
+- **Stock list** (`stock_items`, generic: any company): CSV upload, add by hand, or (Tagex) read-only import from the Airtable base `appeEsQofgu9tgngN` table `tblunrbqwZld0rO1J` with env `TAGEX_STOCK_AIRTABLE_TOKEN`. Live lookup at `/api/stock/search`.
+- **Stock requests** (`/app/requests`): lines from the stock list, free text or a pasted list (matched by code then name); warehouse counts (0 is an answer, blank = not counted); Mark checked; Stock Check Only (reason, reopen); part picking slips (counted > 0, for the quantity found); full slip from Checked; cancel (reason, slips cancelled first); Admin RESET (full / reopen for part slips) and Admin add / take off lines while open. Printable stock-check sheet.
+- **Picking slips** (`/app/picking`): Draft -> Submitted -> Partially Picked -> signed Picked / Short (every line needs a picked qty; then locked, Admin can amend), serial numbers, signature, printable slip, Create delivery note (picked quantities, unit cost snapshotted), cancel (frees the request lines).
+- Delivery notes now carry `dn_number`, codes, units, serials, unit cost.
+
+## Not built yet (next, in this order)
+1. Delivery notes to Tagex depth: Tagex statuses (Issued, In Transit, Delivered, Disputed, Cancelled), three colour-coded copies, reprint count, POD outstanding, variance notes, transfer ref.
+2. Stock returns against a delivery note (Tagex `api/_lib/stockreturn.js`, `mod-returns.js`).
+3. Warehouse reports (Tagex `mod-reports.js`, `mod-dashboard.js`, `bomreport.js`, `clientsreport.js`): POD outstanding, today's issues, by job card, serialised equipment, unmatched items, variances.
+4. TAGEX BOM / purchase orders / receiving, costing.
+5. Then the O&M chain: scheduler, tickets, job cards and their reports (`C:\Projects\om-jc-logistics`).
+
+## Not verified
+Everything above type-checks (`tsc` with stubs). It has not been run against the live database or clicked through in a browser yet.

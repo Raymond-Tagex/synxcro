@@ -20,7 +20,7 @@ export default async function DeliveryPage({
   const { supabase, can, hidden } = await getContext();
   const { data: d } = await supabase
     .from("deliveries")
-    .select("id, reference, status, planned_date, driver, notes, sites(name, address), delivery_items(id, description, quantity, delivered_quantity), signoffs(received_by, signature, notes, signed_at)")
+    .select("id, dn_number, reference, status, planned_date, driver, notes, sites(name, address), delivery_items(id, line_no, code, unit, serial_number, description, quantity, delivered_quantity), signoffs(received_by, signature, notes, signed_at)")
     .eq("id", id)
     .maybeSingle();
   if (!d) notFound();
@@ -28,7 +28,7 @@ export default async function DeliveryPage({
   const row = d as any;
   const site = Array.isArray(row.sites) ? row.sites[0] : row.sites;
   const signoff = Array.isArray(row.signoffs) ? row.signoffs[0] : row.signoffs;
-  const items = (row.delivery_items ?? []) as any[];
+  const items = ((row.delivery_items ?? []) as any[]).sort((a, b) => (a.line_no ?? 0) - (b.line_no ?? 0));
   const open = !signoff && can("signoffs", "create");
   const hideDriver = hidden("deliveries", "driver");
   const hideNotes = hidden("deliveries", "notes");
@@ -39,7 +39,7 @@ export default async function DeliveryPage({
       <div className="pagehead">
         <div>
           <p className="label">Delivery · {formatDate(row.planned_date)}</p>
-          <h1>{row.reference || "Delivery"}</h1>
+          <h1>{row.dn_number || row.reference || "Delivery"}</h1>
           <p className="muted">{site?.name ?? "No site"}{site?.address ? " · " + site.address : ""}{row.driver && !hideDriver ? " · Driver: " + row.driver : ""}</p>
         </div>
         <div className="row">
@@ -65,7 +65,7 @@ export default async function DeliveryPage({
               {items.length === 0 && <tr><td colSpan={3} className="muted">No items listed.</td></tr>}
               {items.map((it) => (
                 <tr key={it.id}>
-                  <td>{it.description}</td>
+                  <td>{it.code ? <strong>{it.code} </strong> : null}{it.description}{it.unit ? <span className="muted"> · {it.unit}</span> : null}{it.serial_number ? <div className="small muted">S/N {it.serial_number}</div> : null}</td>
                   <td className="num">{it.quantity}</td>
                   <td className="num">
                     {open ? (

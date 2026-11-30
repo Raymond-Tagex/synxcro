@@ -10,6 +10,8 @@ export const metadata = { title: "Access level" };
 
 const LABELS: Record<string, string> = {
   clients: "Clients & sites", site_visits: "Jobs (site visits)", delivery_notes: "Deliveries", delivery_lines: "Delivery items", signatures: "Sign-offs",
+  stock_items: "Stock list", stock_requests: "Stock requests", stock_request_items: "Stock request lines (counts)",
+  picking_slips: "Picking slips", picking_slip_items: "Picking slip lines (picked qty)",
 };
 const FLAGS = [
   ["can_manage_users", "Admin: can manage people and access levels"],

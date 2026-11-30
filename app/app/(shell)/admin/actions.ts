@@ -238,3 +238,16 @@ export async function saveLevelJson(formData: FormData) {
   await audit({ email: ctx.email, companyId: ctx.companyId, action: `Admin: edit level JSON`, result: "Allowed" });
   back(path, "Saved.");
 }
+
+/** Starting numbers for SR, PS, DN and job cards. Raising one never reuses a number already issued. */
+export async function saveNumbering(formData: FormData) {
+  const ctx = await requireAdmin();
+  const admin = createAdminClient();
+  for (const t of ["SR", "PS", "DN", "JC"]) {
+    const v = Number(str(formData, `start_${t}`));
+    if (!Number.isInteger(v) || v < 1 || v > (t === "DN" ? 999 : 99999)) back("/app/admin/numbering", `${t}: enter a whole number from 1 to ${t === "DN" ? 999 : 99999}.`);
+    await admin.from("doc_number_settings").upsert({ company_id: ctx.companyId, doc_type: t, start_at: v, updated_at: new Date().toISOString() });
+  }
+  await audit({ email: ctx.email, companyId: ctx.companyId, action: "Admin: numbering changed", result: "Allowed" });
+  back("/app/admin/numbering", "Saved. New documents use these starting numbers.");
+}

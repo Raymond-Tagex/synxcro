@@ -3,14 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getContext } from "@/lib/company";
+import { nextNumber } from "@/lib/numbers";
 
 export async function createDelivery(formData: FormData) {
   const { supabase, companyId, can } = await getContext();
   if (!can("deliveries", "create")) redirect("/app/deliver?message=" + encodeURIComponent("Your role can't add deliveries."));
+  const dn = await nextNumber(companyId, "DN");
   const { data, error } = await supabase
     .from("deliveries")
     .insert({
       company_id: companyId,
+      dn_number: dn,
       reference: String(formData.get("reference") ?? "").trim() || null,
       site_id: String(formData.get("site_id") ?? "") || null,
       planned_date: String(formData.get("planned_date") ?? "") || null,
@@ -25,7 +28,7 @@ export async function createDelivery(formData: FormData) {
   for (let i = 0; i < 8; i++) {
     const description = String(formData.get(`item_${i}`) ?? "").trim();
     const qty = Number(formData.get(`qty_${i}`) ?? 1);
-    if (description) items.push({ company_id: companyId, delivery_id: data.id, description, quantity: Number.isFinite(qty) && qty >= 0 ? qty : 1 });
+    if (description) items.push({ company_id: companyId, delivery_id: data.id, line_no: items.length + 1, description, quantity: Number.isFinite(qty) && qty >= 0 ? qty : 1 });
   }
   if (items.length) await supabase.from("delivery_items").insert(items);
 

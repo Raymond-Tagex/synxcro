@@ -21,7 +21,7 @@ export default async function DeliveryNote({ params }: { params: Promise<{ id: s
 
   const { data } = await supabase
     .from("deliveries")
-    .select("id, reference, status, planned_date, driver, notes, created_at, sites(name, address, clients(name)), delivery_items(id, description, quantity, delivered_quantity), signoffs(received_by, signature, notes, signed_at)")
+    .select("id, dn_number, reference, status, planned_date, driver, notes, created_at, sites(name, address, clients(name)), delivery_items(id, line_no, code, unit, serial_number, description, quantity, delivered_quantity), signoffs(received_by, signature, notes, signed_at)")
     .eq("id", id)
     .maybeSingle();
   if (!data) notFound();
@@ -31,7 +31,7 @@ export default async function DeliveryNote({ params }: { params: Promise<{ id: s
   const site = one(d.sites);
   const client = site ? one(site.clients) : null;
   const signoff = one(d.signoffs);
-  const items = (d.delivery_items ?? []) as any[];
+  const items = ((d.delivery_items ?? []) as any[]).sort((a, b) => (a.line_no ?? 0) - (b.line_no ?? 0));
   const date = (iso: string | null) =>
     iso ? new Date(iso.length === 10 ? iso + "T00:00:00" : iso).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" }) : "Not set";
 
@@ -45,7 +45,7 @@ export default async function DeliveryNote({ params }: { params: Promise<{ id: s
         <header>
           <div className="stack" style={{ gap: 6 }}>
             <p className="label">Delivery note</p>
-            <h1 style={{ fontSize: 28 }}>{d.reference || "Delivery"}</h1>
+            <h1 style={{ fontSize: 28 }}>{d.dn_number || d.reference || "Delivery"}</h1>
             <p className="muted small">{STATUS[d.status] ?? d.status}</p>
           </div>
           <div style={{ textAlign: "right" }} className="stack">
@@ -74,7 +74,7 @@ export default async function DeliveryNote({ params }: { params: Promise<{ id: s
             {items.map((it, i) => (
               <tr key={it.id}>
                 <td className="num">{i + 1}</td>
-                <td>{it.description}</td>
+                <td>{it.code ? <strong>{it.code} </strong> : null}{it.description}{it.unit ? <span className="muted"> · {it.unit}</span> : null}{it.serial_number ? <div className="small muted">S/N {it.serial_number}</div> : null}</td>
                 <td className="num">{it.quantity}</td>
                 <td className="num">{it.delivered_quantity ?? (signoff ? "—" : "")}</td>
               </tr>

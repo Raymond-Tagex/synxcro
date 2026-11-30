@@ -38,7 +38,7 @@ async function WeekView({ start }: { start?: string }) {
   const sunday = addDays(monday, 6);
   const { data } = await supabase
     .from("jobs")
-    .select("id, title, job_type, status, scheduled_date, start_time, crew, sites(name)")
+    .select("id, jc_number, title, job_type, status, scheduled_date, start_time, crew, sites(name)")
     .gte("scheduled_date", monday)
     .lte("scheduled_date", sunday)
     .order("start_time", { ascending: true, nullsFirst: true })
@@ -74,7 +74,7 @@ async function WeekView({ start }: { start?: string }) {
               {list.map((j) => (
                 <div key={j.id} className="wjob">
                   <div className="small num muted">{j.start_time ? String(j.start_time).slice(0, 5) : "Any time"} · {JOB_TYPES[j.job_type]}</div>
-                  <strong>{j.title}</strong>
+                  <strong>{j.jc_number ? `${j.jc_number} · ` : ""}{j.title}</strong>
                   <div className="small muted">{siteName(j.sites)}{j.crew && !hideCrew ? " · " + j.crew : ""}</div>
                   <Status value={j.status} />
                 </div>
@@ -95,13 +95,13 @@ export default async function SchedulePage({
 }) {
   const { message, show, view, start } = await searchParams;
   if (view === "week") return <WeekView start={start} />;
-  const { supabase, can, hidden } = await getContext();
+  const { supabase, can, hidden, canManageUsers } = await getContext();
   const today = todayISO();
   const past = show === "past";
 
   let query = supabase
     .from("jobs")
-    .select("id, title, job_type, status, scheduled_date, start_time, crew, notes, sites(name)")
+    .select("id, jc_number, title, job_type, status, scheduled_date, start_time, crew, notes, sites(name)")
     .limit(200);
   query = past
     ? query.lt("scheduled_date", today).order("scheduled_date", { ascending: false })
@@ -152,7 +152,7 @@ export default async function SchedulePage({
                 {list.map((j) => (
                   <tr key={j.id}>
                     <td className="num">{j.start_time ? String(j.start_time).slice(0, 5) : "—"}</td>
-                    <td><strong>{j.title}</strong>{j.notes && !hideNotes && <div className="small muted">{j.notes}</div>}</td>
+                    <td><strong>{j.jc_number ? `${j.jc_number} · ` : ""}{j.title}</strong>{j.notes && !hideNotes && <div className="small muted">{j.notes}</div>}</td>
                     <td>{JOB_TYPES[j.job_type]}</td>
                     <td>{siteName(j.sites)}</td>
                     <td>{hideCrew ? "Hidden" : j.crew ?? "—"}</td>
@@ -179,6 +179,9 @@ export default async function SchedulePage({
           <h2>New job</h2>
           <form className="form grid cols-2" action={createJob}>
             <label className="field"><span>Job title</span><input name="title" required placeholder="e.g. Quarterly inverter service" /></label>
+            {canManageUsers && (
+              <label className="field"><span>Job card number (Admin, optional)</span><input name="jc_number" placeholder="Leave blank to issue the next number" /></label>
+            )}
             <label className="field"><span>Type</span>
               <select name="job_type" defaultValue="om">
                 {Object.entries(JOB_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

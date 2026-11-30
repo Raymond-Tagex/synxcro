@@ -12,7 +12,7 @@ export default async function DeliverPage({ searchParams }: { searchParams: Prom
   const [{ data: deliveries }, { data: sites }] = await Promise.all([
     supabase
       .from("deliveries")
-      .select("id, reference, status, planned_date, driver, sites(name), delivery_items(id)")
+      .select("id, dn_number, reference, status, planned_date, driver, sites(name), delivery_items(id)")
       .order("planned_date", { ascending: false, nullsFirst: true })
       .limit(100),
     supabase.from("sites").select("id, name").order("name"),
@@ -44,7 +44,7 @@ export default async function DeliverPage({ searchParams }: { searchParams: Prom
               {rows.map((d) => (
                 <tr key={d.id}>
                   <td>{formatDate(d.planned_date)}</td>
-                  <td><Link href={`/app/deliver/${d.id}`}><strong>{d.reference || "Delivery"}</strong></Link></td>
+                  <td><Link href={`/app/deliver/${d.id}`}><strong>{d.dn_number || d.reference || "Delivery"}</strong></Link></td>
                   <td>{siteName(d.sites)}</td>
                   <td>{hideDriver ? "Hidden" : d.driver ?? "—"}</td>
                   <td className="num">{d.delivery_items?.length ?? 0}</td>
@@ -61,7 +61,7 @@ export default async function DeliverPage({ searchParams }: { searchParams: Prom
           <h2>New delivery</h2>
           <form className="form" action={createDelivery}>
             <div className="grid cols-2">
-              <label className="field"><span>Reference</span><input name="reference" placeholder="e.g. DN-1042" /></label>
+              <label className="field"><span>Reference</span><input name="reference" placeholder="Your own reference (optional). The DN number is automatic." /></label>
               <label className="field"><span>Site</span>
                 <select name="site_id" defaultValue="">
                   <option value="">No site yet</option>

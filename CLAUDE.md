@@ -24,6 +24,14 @@
 - Passwords use the Tagex scrypt format (`lib/passwords.ts`), so imported hashes keep working. Sign-in: `signInWithDirectory` in `app/login/actions.ts`.
 - `lib/directory.ts` `syncPerson` writes the effective permissions into `memberships` (source 'directory'); call it after any change to a person or level. Never let the last active Admin be removed (`activeAdminCount`).
 
+## Warehouse chain (migration 0005)
+- SR -> PS -> DN, matching the Tagex delivery app (`C:\Projects\dl-deploy` is the reference; read it, never change it). See `docs/HANDOVER.md`.
+- Numbers come only from `next_doc_number()` (atomic, never reused). Never build a number in app code.
+- Nothing is deleted: cancel with a reason, take lines off with `removed = true`, retire stock items with a status.
+- Counts and picked quantities: 0 is an answer, blank (null) means nobody looked. Signing needs every line filled.
+- Server-owned writes (a request line's `picking_slip_id`, a request's status after a slip) use the service client.
+- The stock list is generic (`stock_items`): CSV upload, by hand, or read-only Airtable import. Never call it "Palladium" in the UI.
+
 ## Database changes
 - Add a new numbered file in `supabase/migrations/` (e.g. `0002_projects.sql`). Never edit a migration that has already run.
 - Every new table needs `company_id`, RLS enabled, and the four policies (read, insert, update, delete).

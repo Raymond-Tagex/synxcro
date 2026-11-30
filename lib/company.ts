@@ -12,6 +12,11 @@ export const MODULE_KEYS = {
   deliveries: "delivery_notes",
   delivery_items: "delivery_lines",
   signoffs: "signatures",
+  stock: "stock_items",
+  requests: "stock_requests",
+  request_lines: "stock_request_items",
+  slips: "picking_slips",
+  slip_lines: "picking_slip_items",
 } as const;
 export type Area = keyof typeof MODULE_KEYS;
 
