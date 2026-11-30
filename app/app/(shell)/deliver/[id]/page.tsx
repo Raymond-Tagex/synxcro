@@ -20,7 +20,7 @@ export default async function DeliveryPage({
   const { supabase, can, hidden } = await getContext();
   const { data: d } = await supabase
     .from("deliveries")
-    .select("id, dn_number, reference, status, planned_date, driver, notes, sites(name, address), delivery_items(id, line_no, code, unit, serial_number, description, quantity, delivered_quantity), signoffs(received_by, signature, notes, signed_at)")
+    .select("id, dn_number, reference, status, planned_date, driver, notes, site_name, sites(name, address), delivery_items(id, line_no, code, unit, serial_number, description, quantity, delivered_quantity), signoffs(received_by, signature, notes, signed_at)")
     .eq("id", id)
     .maybeSingle();
   if (!d) notFound();
@@ -40,7 +40,7 @@ export default async function DeliveryPage({
         <div>
           <p className="label">Delivery · {formatDate(row.planned_date)}</p>
           <h1>{row.dn_number || row.reference || "Delivery"}</h1>
-          <p className="muted">{site?.name ?? "No site"}{site?.address ? " · " + site.address : ""}{row.driver && !hideDriver ? " · Driver: " + row.driver : ""}</p>
+          <p className="muted">{site?.name ?? row.site_name ?? "No site"}{site?.address ? " · " + site.address : ""}{row.driver && !hideDriver ? " · Driver: " + row.driver : ""}</p>
         </div>
         <div className="row">
           <a className="btn ghost small" href={`/print/delivery/${row.id}`}>Delivery note (PDF)</a>

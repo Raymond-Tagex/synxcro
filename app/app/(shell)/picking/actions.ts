@@ -112,6 +112,7 @@ export async function convertToDeliveryNote(formData: FormData) {
       reference: dn,
       picking_slip_id: slip.id,
       site_id: slip.site_id,
+      site_name: slip.site_name,
       job_id: slip.job_id,
       client_id: slip.client_id,
       planned_date: todayISO(),

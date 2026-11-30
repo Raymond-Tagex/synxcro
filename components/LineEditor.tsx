@@ -3,6 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 
 export type EditorLine = { stock_item_id: string | null; code: string; description: string; unit: string; qty: string };
+
+/** One item per line: code or description, then an optional quantity after a tab, semicolon or the last comma. */
+function parsePaste(text: string): EditorLine[] {
+  return text
+    .split(/\r?\n/)
+    .map((r) => r.trim())
+    .filter(Boolean)
+    .map((r) => {
+      const parts = r.split(/\t|;|,(?=[^,]*$)/).map((s) => s.trim());
+      const qty = parts.length > 1 && !isNaN(Number(parts[parts.length - 1].replace(",", "."))) ? parts.pop()! : "1";
+      return { stock_item_id: null, code: "", description: parts.join(" ").trim(), unit: "", qty };
+    });
+}
 type Hit = { id: string; code: string; name: string; unit: string | null; current_stock: number | null; bin_number: string | null; storage_location: string | null };
 
 /**
@@ -44,21 +57,29 @@ export function LineEditor({ initial = [] }: { initial?: EditorLine[] }) {
     setHits([]);
   };
   const addFree = () => setLines([...lines, { stock_item_id: null, code: "", description: "", unit: "", qty: "1" }]);
+  // Text still in the paste box counts too: it is sent with the lines on save, so nothing pasted is lost
+  // when "Add these lines" was not pressed.
+  const pending = parsePaste(paste);
   const addPasted = () => {
-    const rows = paste.split(/\r?\n/).map((r) => r.trim()).filter(Boolean);
-    const out: EditorLine[] = rows.map((r) => {
-      const parts = r.split(/\t|;|,(?=[^,]*$)/).map((s) => s.trim());
-      const qty = parts.length > 1 && !isNaN(Number(parts[parts.length - 1].replace(",", "."))) ? parts.pop()! : "1";
-      const text = parts.join(" ").trim();
-      return { stock_item_id: null, code: "", description: text, unit: "", qty };
-    });
-    setLines([...lines, ...out]);
+    setLines([...lines, ...pending]);
     setPaste("");
   };
+  const total = lines.length + pending.length;
 
   return (
     <div className="stack">
-      <input type="hidden" name="lines" value={JSON.stringify(lines)} />
+      <input type="hidden" name="lines" value={JSON.stringify([...lines, ...pending])} />
+      {/* Stops an empty save in the browser, so the rest of the form is not cleared by a round trip. */}
+      <input
+        className="visually-hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        required={total === 0}
+        value={total === 0 ? "" : "ok"}
+        onChange={() => {}}
+        onInvalid={(e: { currentTarget: HTMLInputElement }) => e.currentTarget.setCustomValidity("Add at least one line: find stock, add a line, or paste a list.")}
+        onInput={(e: { currentTarget: HTMLInputElement }) => e.currentTarget.setCustomValidity("")}
+      />
       <div className="stack" style={{ gap: 6, position: "relative" }}>
         <label className="field"><span>Find stock (code, name or part number)</span>
           <input value={q} onChange={(e: { target: { value: string } }) => setQ(e.target.value)} placeholder="e.g. 6mm cable" autoComplete="off" aria-autocomplete="list" />
@@ -104,7 +125,10 @@ export function LineEditor({ initial = [] }: { initial?: EditorLine[] }) {
         <summary className="small">Paste a list</summary>
         <div className="stack" style={{ gap: 6, marginTop: 8 }}>
           <textarea value={paste} onChange={(e: { target: { value: string } }) => setPaste(e.target.value)} rows={6} placeholder={"One item per line: code or description, then quantity\nCAB-6MM-100, 3\n16A MCB single pole, 12"} />
-          <p className="small muted">Pasted lines are matched to the stock list by code (then by name) when you save.</p>
+          <p className="small muted">
+            Pasted lines are matched to the stock list by code (then by name) when you save.
+            {pending.length > 0 && ` ${pending.length} pasted line${pending.length === 1 ? "" : "s"} will be saved with the request.`}
+          </p>
           <div><button type="button" className="btn ghost small" onClick={addPasted} disabled={!paste.trim()}>Add these lines</button></div>
         </div>
       </details>

@@ -10,13 +10,13 @@ export default async function Today() {
 
   const [jobs, deliveries, openDeliveries] = await Promise.all([
     supabase.from("jobs").select("id, title, job_type, status, start_time, crew, sites(name)").eq("scheduled_date", today).order("start_time", { ascending: true }),
-    supabase.from("deliveries").select("id, reference, status, driver, sites(name)").eq("planned_date", today).order("created_at"),
+    supabase.from("deliveries").select("id, reference, status, driver, site_name, sites(name)").eq("planned_date", today).order("created_at"),
     supabase.from("deliveries").select("id", { count: "exact", head: true }).in("status", ["pending", "dispatched", "partial"]),
   ]);
 
   const jobRows = (jobs.data ?? []) as any[];
   const deliveryRows = (deliveries.data ?? []) as any[];
-  const siteName = (s: any) => (Array.isArray(s) ? s[0]?.name : s?.name) ?? "No site";
+  const siteName = (s: any, typed?: string | null) => (Array.isArray(s) ? s[0]?.name : s?.name) ?? typed ?? "No site";
 
   return (
     <div className="stack">
@@ -67,7 +67,7 @@ export default async function Today() {
               <Link key={d.id} href={`/app/deliver/${d.id}`} className="row" style={{ justifyContent: "space-between", color: "inherit", textDecoration: "none" }}>
                 <div>
                   <strong>{d.reference || "Delivery"}</strong>
-                  <div className="small muted">{siteName(d.sites)}{d.driver ? " · " + d.driver : ""}</div>
+                  <div className="small muted">{siteName(d.sites, d.site_name)}{d.driver ? " · " + d.driver : ""}</div>
                 </div>
                 <Status value={d.status} />
               </Link>

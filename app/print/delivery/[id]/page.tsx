@@ -21,7 +21,7 @@ export default async function DeliveryNote({ params }: { params: Promise<{ id: s
 
   const { data } = await supabase
     .from("deliveries")
-    .select("id, dn_number, reference, status, planned_date, driver, notes, created_at, sites(name, address, clients(name)), delivery_items(id, line_no, code, unit, serial_number, description, quantity, delivered_quantity), signoffs(received_by, signature, notes, signed_at)")
+    .select("id, dn_number, reference, status, planned_date, driver, notes, created_at, site_name, sites(name, address, clients(name)), delivery_items(id, line_no, code, unit, serial_number, description, quantity, delivered_quantity), signoffs(received_by, signature, notes, signed_at)")
     .eq("id", id)
     .maybeSingle();
   if (!data) notFound();
@@ -60,7 +60,7 @@ export default async function DeliveryNote({ params }: { params: Promise<{ id: s
         <div className="meta small">
           <div><span className="label">Client</span><div>{client?.name ?? "—"}</div></div>
           <div><span className="label">Delivery date</span><div>{date(d.planned_date)}</div></div>
-          <div><span className="label">Site</span><div>{site?.name ?? "—"}</div></div>
+          <div><span className="label">Site</span><div>{site?.name ?? d.site_name ?? "—"}</div></div>
           <div><span className="label">Address</span><div>{hidden("clients", "address") ? "—" : site?.address ?? "—"}</div></div>
           {!hidden("deliveries", "driver") && <div><span className="label">Vehicle / driver</span><div>{d.driver ?? "—"}</div></div>}
         </div>

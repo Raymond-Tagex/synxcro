@@ -12,13 +12,13 @@ export default async function DeliverPage({ searchParams }: { searchParams: Prom
   const [{ data: deliveries }, { data: sites }] = await Promise.all([
     supabase
       .from("deliveries")
-      .select("id, dn_number, reference, status, planned_date, driver, sites(name), delivery_items(id)")
+      .select("id, dn_number, reference, status, planned_date, driver, site_name, sites(name), delivery_items(id)")
       .order("planned_date", { ascending: false, nullsFirst: true })
       .limit(100),
     supabase.from("sites").select("id, name").order("name"),
   ]);
   const rows = (deliveries ?? []) as any[];
-  const siteName = (s: any) => (Array.isArray(s) ? s[0]?.name : s?.name) ?? "No site";
+  const siteName = (s: any, typed?: string | null) => (Array.isArray(s) ? s[0]?.name : s?.name) ?? typed ?? "No site";
   const canEdit = can("deliveries", "create");
   const hideDriver = hidden("deliveries", "driver");
 
@@ -45,7 +45,7 @@ export default async function DeliverPage({ searchParams }: { searchParams: Prom
                 <tr key={d.id}>
                   <td>{formatDate(d.planned_date)}</td>
                   <td><Link href={`/app/deliver/${d.id}`}><strong>{d.dn_number || d.reference || "Delivery"}</strong></Link></td>
-                  <td>{siteName(d.sites)}</td>
+                  <td>{siteName(d.sites, d.site_name)}</td>
                   <td>{hideDriver ? "Hidden" : d.driver ?? "—"}</td>
                   <td className="num">{d.delivery_items?.length ?? 0}</td>
                   <td><Status value={d.status} /></td>
