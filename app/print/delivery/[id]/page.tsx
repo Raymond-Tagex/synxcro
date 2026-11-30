@@ -20,7 +20,7 @@ export default async function DeliveryNote({ params }: { params: Promise<{ id: s
   const { data } = await supabase
     .from("deliveries")
     .select(
-      "id, dn_number, reference, status, planned_date, driver, vehicle_reg, notes, created_at, site_name, transfer_ref, reprint_count, received_date, receiver_name, sites(name, address, clients(name)), picking_slips(number), delivery_items(id, line_no, code, unit, serial_number, description, quantity, delivered_quantity, variance_reason, variance_note), signoffs(role, received_by, company, position, signature, notes, signed_at, replaced_at)",
+      "id, dn_number, reference, status, planned_date, driver, vehicle_reg, notes, created_at, site_name, transfer_ref, reprint_count, received_date, receiver_name, sites(name, address, clients(name)), picking_slips!picking_slip_id(number), delivery_items(id, line_no, code, unit, serial_number, description, quantity, delivered_quantity, variance_reason, variance_note), signoffs(role, received_by, company, position, signature, notes, signed_at, replaced_at)",
     )
     .eq("id", id)
     .maybeSingle();

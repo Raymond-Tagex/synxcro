@@ -25,7 +25,7 @@ export default async function DeliveryPage({
   const { data: d } = await supabase
     .from("deliveries")
     .select(
-      "*, sites(name, address), picking_slips(id, number), delivery_items(id, line_no, code, unit, serial_number, description, quantity, delivered_quantity, variance_reason, variance_note), signoffs(id, role, received_by, company, position, vehicle_reg, signature, declaration, notes, signed_at, replaced_at)",
+      "*, sites(name, address), picking_slips!picking_slip_id(id, number), delivery_items(id, line_no, code, unit, serial_number, description, quantity, delivered_quantity, variance_reason, variance_note), signoffs(id, role, received_by, company, position, vehicle_reg, signature, declaration, notes, signed_at, replaced_at)",
     )
     .eq("id", id)
     .maybeSingle();
