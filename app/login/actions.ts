@@ -25,6 +25,9 @@ async function companyForEmail(email: string): Promise<{ companyId: string; prov
   if (!domain) return null;
   try {
     const admin = createAdminClient();
+    // Anyone an Admin has added to a SYNxCRO directory signs in there, whatever their email domain (e.g. gmail.com).
+    const { data: person } = await admin.from("people").select("company_id").eq("email", email.toLowerCase()).limit(1).maybeSingle();
+    if (person) return { companyId: (person as any).company_id, provider: "directory" };
     const { data } = await admin.from("company_domains").select("company_id, companies(identity_provider)").eq("domain", domain).maybeSingle();
     const raw = (data as any)?.companies;
     const company = Array.isArray(raw) ? raw[0] : raw;

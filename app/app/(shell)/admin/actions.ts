@@ -76,9 +76,7 @@ export async function addPerson(formData: FormData) {
   await setLevels(person!.id, levels);
   const pw = tempPassword();
   await admin.from("credentials").upsert({ person_id: person!.id, password_hash: await hashPassword(pw) });
-  // Their domain must route to this company's directory.
-  const domain = email.split("@")[1];
-  await admin.from("company_domains").upsert({ domain, company_id: ctx.companyId }, { onConflict: "domain", ignoreDuplicates: true });
+  // No domain mapping needed: sign-in finds people in the directory by their exact email.
   await showTempPassword(person!.id, pw);
   await audit({ email: ctx.email, companyId: ctx.companyId, action: `Admin: add ${email}`, result: "Allowed" });
   redirect(`/app/admin/people/${person!.id}`);
