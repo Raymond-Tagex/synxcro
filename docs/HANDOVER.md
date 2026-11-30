@@ -23,12 +23,23 @@ The default layout is the Tagex stock export (`PALLADIUM_STOCK-Grid_view` CSV, 7
 (`/api/stock/csv`, `?template=1`). "Palladium Stock Code" and "Stock Code" are both accepted. Columns without a home go to
 `stock_items.extra`. Tested on the real export: 3,955 rows -> 3,931 saved, 20 with no code skipped, 4 repeated codes kept once.
 
-## Not built yet (next, in this order)
-1. Delivery notes to Tagex depth: Tagex statuses (Issued, In Transit, Delivered, Disputed, Cancelled), three colour-coded copies, reprint count, POD outstanding, variance notes, transfer ref.
-2. Stock returns against a delivery note (Tagex `api/_lib/stockreturn.js`, `mod-returns.js`).
-3. Warehouse reports (Tagex `mod-reports.js`, `mod-dashboard.js`, `bomreport.js`, `clientsreport.js`): POD outstanding, today's issues, by job card, serialised equipment, unmatched items, variances.
-4. TAGEX BOM / purchase orders / receiving, costing.
-5. Then the O&M chain: scheduler, tickets, job cards and their reports (`C:\Projects\om-jc-logistics`).
+## Delivery notes to Tagex depth (migration `0008_delivery_depth.sql`)
+Follows the Tagex code (`mod-delivery.js`, `dn-copies.js`), not the older summary of it. Definitions in `lib/warehouse/delivery.ts`.
+- Statuses: Draft, Ready for Delivery, Out for Delivery, Delivered, Partially Delivered, Rejected, Cancelled, Closed (old lower-case values carried over).
+- Three signatures, one per role (`signoffs.role`): Warehouse (who issued; status unchanged), Driver (name + vehicle; -> Out for Delivery),
+  Site Installer (name + company; what arrived on every line, 0 is an answer, a reason for any variance; -> Delivered / Partially Delivered).
+- Close once all three have signed; an Admin may close without one, with a reason kept on the note. Cancel with a reason before site sign-off.
+- Transfer reference (typed), printed in three colour copies (Warehouse green, Procurement purple, Installer orange) with REPRINT once printed before;
+  the Print button counts prints (`reprint_count`, service client).
+- Delivery list views: Open, Proof of delivery outstanding, Signed for awaiting close, Closed, Cancelled, All.
+- Not yet: the installer signing on their own phone through a link, and an Admin replacing a signature (columns `replaced_at` / `replaced_reason` are ready).
 
-## Not verified
-Everything above type-checks (`tsc` with stubs). It has not been run against the live database or clicked through in a browser yet.
+## Not built yet (next, in this order)
+1. Stock returns against a delivery note (Tagex `api/_lib/stockreturn.js`, `mod-returns.js`).
+2. Warehouse reports (Tagex `mod-reports.js`, `mod-dashboard.js`, `bomreport.js`, `clientsreport.js`): today's issues, by job card, serialised equipment, unmatched items, variances.
+3. TAGEX BOM / purchase orders / receiving, costing.
+4. Then the O&M chain: scheduler, tickets, job cards and their reports (`C:\Projects\om-jc-logistics`).
+
+## Verified on the live site (30 Nov 2026)
+The SR -> PS -> DN chain was clicked through end to end on synxcro.vercel.app (SR-2026-50001, PS-2026-50001, DN-20261130-501 are
+test records). Delivery note depth (0008) type-checks and builds; it has not been clicked through yet.

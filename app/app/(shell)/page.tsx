@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Status, JOB_TYPES } from "@/components/Status";
+import { DocStatus } from "@/components/DocStatus";
 import { getContext, todayISO, formatDate } from "@/lib/company";
 
 export const metadata = { title: "Today" };
@@ -10,8 +11,8 @@ export default async function Today() {
 
   const [jobs, deliveries, openDeliveries] = await Promise.all([
     supabase.from("jobs").select("id, title, job_type, status, start_time, crew, sites(name)").eq("scheduled_date", today).order("start_time", { ascending: true }),
-    supabase.from("deliveries").select("id, reference, status, driver, site_name, sites(name)").eq("planned_date", today).order("created_at"),
-    supabase.from("deliveries").select("id", { count: "exact", head: true }).in("status", ["pending", "dispatched", "partial"]),
+    supabase.from("deliveries").select("id, dn_number, reference, status, driver, site_name, sites(name)").eq("planned_date", today).order("created_at"),
+    supabase.from("deliveries").select("id", { count: "exact", head: true }).in("status", ["Ready for Delivery", "Out for Delivery"]),
   ]);
 
   const jobRows = (jobs.data ?? []) as any[];
@@ -66,10 +67,10 @@ export default async function Today() {
             deliveryRows.map((d) => (
               <Link key={d.id} href={`/app/deliver/${d.id}`} className="row" style={{ justifyContent: "space-between", color: "inherit", textDecoration: "none" }}>
                 <div>
-                  <strong>{d.reference || "Delivery"}</strong>
+                  <strong>{d.dn_number || d.reference || "Delivery"}</strong>
                   <div className="small muted">{siteName(d.sites, d.site_name)}{d.driver ? " · " + d.driver : ""}</div>
                 </div>
-                <Status value={d.status} />
+                <DocStatus value={d.status} />
               </Link>
             ))
           )}

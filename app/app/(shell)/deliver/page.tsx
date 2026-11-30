@@ -1,22 +1,36 @@
 import Link from "next/link";
-import { Status } from "@/components/Status";
+import { DocStatus } from "@/components/DocStatus";
 import { formatDate, getContext, todayISO } from "@/lib/company";
+import { AWAITING_CLOSE, DN_STATUSES, POD_OUTSTANDING } from "@/lib/warehouse/delivery";
 import { createDelivery } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Deliver" };
 
-export default async function DeliverPage({ searchParams }: { searchParams: Promise<{ message?: string }> }) {
-  const { message } = await searchParams;
+/** The views of the list. "Open" leaves out what is finished (Closed, Cancelled). */
+const VIEWS: Record<string, { label: string; statuses: readonly string[] | null }> = {
+  open: { label: "Open", statuses: DN_STATUSES.filter((s) => !["Closed", "Cancelled"].includes(s)) },
+  pod: { label: "Proof of delivery outstanding", statuses: POD_OUTSTANDING },
+  close: { label: "Signed for, awaiting close", statuses: AWAITING_CLOSE },
+  closed: { label: "Closed", statuses: ["Closed"] },
+  cancelled: { label: "Cancelled", statuses: ["Cancelled"] },
+  all: { label: "All", statuses: null },
+};
+
+export default async function DeliverPage({ searchParams }: { searchParams: Promise<{ message?: string; show?: string; q?: string }> }) {
+  const { message, show, q } = await searchParams;
+  const view = VIEWS[show ?? ""] ? (show as string) : "open";
   const { supabase, can, hidden } = await getContext();
-  const [{ data: deliveries }, { data: sites }] = await Promise.all([
-    supabase
-      .from("deliveries")
-      .select("id, dn_number, reference, status, planned_date, driver, site_name, sites(name), delivery_items(id)")
-      .order("planned_date", { ascending: false, nullsFirst: true })
-      .limit(100),
-    supabase.from("sites").select("id, name").order("name"),
-  ]);
+  let query = supabase
+    .from("deliveries")
+    .select("id, dn_number, reference, status, planned_date, driver, site_name, sites(name), delivery_items(id)")
+    .order("planned_date", { ascending: false, nullsFirst: true })
+    .limit(200);
+  const statuses = VIEWS[view].statuses;
+  if (statuses) query = query.in("status", statuses as string[]);
+  const term = (q ?? "").replace(/[%_,()]/g, "").trim();
+  if (term) query = query.or(`dn_number.ilike.%${term}%,reference.ilike.%${term}%,site_name.ilike.%${term}%`);
+  const [{ data: deliveries }, { data: sites }] = await Promise.all([query, supabase.from("sites").select("id, name").order("name")]);
   const rows = (deliveries ?? []) as any[];
   const siteName = (s: any, typed?: string | null) => (Array.isArray(s) ? s[0]?.name : s?.name) ?? typed ?? "No site";
   const canEdit = can("deliveries", "create");
@@ -32,8 +46,16 @@ export default async function DeliverPage({ searchParams }: { searchParams: Prom
       </div>
       {message && <p className="notice error">{message}</p>}
 
+      <form className="row" action="/app/deliver">
+        <input name="q" defaultValue={q ?? ""} placeholder="DN number, reference or site" aria-label="Search delivery notes" style={{ maxWidth: 320 }} />
+        <select name="show" defaultValue={view} aria-label="Which delivery notes" style={{ maxWidth: 300 }}>
+          {Object.entries(VIEWS).map(([key, v]) => <option key={key} value={key}>{v.label}</option>)}
+        </select>
+        <button className="btn ghost small" type="submit">Show</button>
+      </form>
+
       {rows.length === 0 ? (
-        <p className="card empty">No deliveries yet. Add the first one below.</p>
+        <p className="card empty">{view === "open" && !term ? "No open delivery notes. Add one below, or create one from a signed picking slip." : "No delivery notes match."}</p>
       ) : (
         <div className="tablewrap">
           <table className="list">
@@ -48,7 +70,7 @@ export default async function DeliverPage({ searchParams }: { searchParams: Prom
                   <td>{siteName(d.sites, d.site_name)}</td>
                   <td>{hideDriver ? "Hidden" : d.driver ?? "—"}</td>
                   <td className="num">{d.delivery_items?.length ?? 0}</td>
-                  <td><Status value={d.status} /></td>
+                  <td><DocStatus value={d.status} /></td>
                 </tr>
               ))}
             </tbody>

@@ -146,10 +146,17 @@ table.list td { padding: 12px 16px; border-top: 1px solid var(--line); vertical-
 .doc .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; }
 .doc .sigbox { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px; min-height: 120px; }
 .noprint { text-align: center; margin: 16px; }
+/* Delivery note copies: a coloured, labelled banner per copy (Warehouse / Procurement / Installer). */
+.copy-banner { display: flex; justify-content: space-between; gap: 12px; border: 2px solid; border-radius: var(--radius-md); padding: 8px 12px; margin-bottom: 16px; letter-spacing: .08em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.doc .sig3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+@media (max-width: 640px) { .doc .sig3 { grid-template-columns: 1fr; } .doc { padding: 20px; } }
 @media print {
   body { background: #fff; }
   .noprint { display: none !important; }
   .doc { margin: 0; border: none; border-radius: 0; padding: 0; max-width: none; }
+  .dn-copy { break-after: page; }
+  .dn-copy:last-child { break-after: auto; }
+  .doc .sig3 { grid-template-columns: repeat(3, 1fr); }
 }
 
 /* Progress on action buttons */
