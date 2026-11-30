@@ -146,6 +146,9 @@ export const MODULES = [
   { key: "deliver", label: "Deliver", href: "/app/deliver", ready: true, area: "deliveries" as Area, blurb: "Dispatch to on-site sign-off." },
   { key: "projects", label: "Projects", href: "/app/projects", ready: false, area: null, blurb: "Residential and commercial project control." },
   { key: "returns", label: "Returns", href: "/app/returns", ready: false, area: null, blurb: "RMA tracking from site to supplier." },
+  { key: "bom", label: "BOM", href: "/app/bom", ready: false, area: null, blurb: "What a checked stock request leaves to be bought, per job." },
+  { key: "other-requests", label: "Other requests", href: "/app/other-requests", ready: false, area: null, blurb: "Tools, PPE, training and stationery that belong to no job." },
+  { key: "costing", label: "Costing", href: "/app/costing", ready: false, area: null, blurb: "Budget, quote and actual cost per job." },
   { key: "expenses", label: "Expenses", href: "/app/expenses", ready: false, area: null, blurb: "Field expenses against the job." },
   { key: "docs", label: "Docs", href: "/app/docs", ready: false, area: null, blurb: "Job cards, delivery notes and reports." },
 ] as const;
