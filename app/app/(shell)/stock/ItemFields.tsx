@@ -22,6 +22,12 @@ export function ItemFields({ item }: { item?: any }) {
         <label className="field"><span>Manufacturer part no.</span><input name="manufacturer_part" defaultValue={v("manufacturer_part")} /></label>
         <label className="field"><span>Unit cost (R)</span><input name="unit_cost" inputMode="decimal" defaultValue={v("unit_cost")} /></label>
         <label className="field"><span>Selling price (R)</span><input name="selling_price" inputMode="decimal" defaultValue={v("selling_price")} /></label>
+        <label className="field"><span>Brand</span><input name="brand" defaultValue={v("brand")} /></label>
+        <label className="field"><span>Legacy code</span><input name="legacy_code" defaultValue={v("legacy_code")} /></label>
+        <label className="field"><span>Preferred supplier</span><input name="preferred_supplier" defaultValue={v("preferred_supplier")} /></label>
+        <label className="field"><span>Minimum stock</span><input name="minimum_stock" inputMode="decimal" defaultValue={v("minimum_stock")} /></label>
+        <label className="field"><span>Maximum stock</span><input name="maximum_stock" inputMode="decimal" defaultValue={v("maximum_stock")} /></label>
+        <label className="field"><span>Re-order level</span><input name="reorder_level" inputMode="decimal" defaultValue={v("reorder_level")} /></label>
       </div>
       <label className="field"><span>Description</span><input name="description" defaultValue={v("description")} /></label>
     </>

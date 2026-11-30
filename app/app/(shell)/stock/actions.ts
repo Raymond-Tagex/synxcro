@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { getContext } from "@/lib/company";
-import { importFromAirtable, importFromCsv } from "@/lib/warehouse/stock-sources";
+import { importFromAirtable, importFromCsv, type ImportResult } from "@/lib/warehouse/stock-sources";
 import { audit } from "@/lib/tagex/session";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -12,6 +12,13 @@ const num = (f: FormData, k: string) => {
   return v === "" || isNaN(Number(v)) ? null : Number(v);
 };
 const back = (path: string, text: string) => redirect(`${path}${path.includes("?") ? "&" : "?"}message=${encodeURIComponent(text)}`);
+
+function summary(title: string, r: ImportResult) {
+  const parts = [`${title}: ${r.saved.toLocaleString("en-ZA")} of ${r.read.toLocaleString("en-ZA")} rows added or updated.`];
+  if (r.noCode.length) parts.push(`${r.noCode.length} skipped with no stock code (e.g. ${r.noCode.slice(0, 3).join("; ")}). Give them a code and upload again.`);
+  if (r.repeated.length) parts.push(`${r.repeated.length} repeated code${r.repeated.length === 1 ? "" : "s"} kept once: ${r.repeated.slice(0, 5).join(", ")}.`);
+  return parts.join(" ");
+}
 
 function itemFields(f: FormData) {
   return {
@@ -29,6 +36,12 @@ function itemFields(f: FormData) {
     manufacturer: str(f, "manufacturer") || null,
     manufacturer_part: str(f, "manufacturer_part") || null,
     unit_cost: num(f, "unit_cost"),
+    brand: str(f, "brand") || null,
+    legacy_code: str(f, "legacy_code") || null,
+    preferred_supplier: str(f, "preferred_supplier") || null,
+    minimum_stock: num(f, "minimum_stock"),
+    maximum_stock: num(f, "maximum_stock"),
+    reorder_level: num(f, "reorder_level"),
     selling_price: num(f, "selling_price"),
     updated_at: new Date().toISOString(),
   };
@@ -76,7 +89,7 @@ export async function uploadStockCsv(formData: FormData) {
   }
   await audit({ email: ctx.email, companyId: ctx.companyId, action: `Stock list: CSV upload (${result!.saved} items)`, result: "Allowed" });
   revalidatePath("/app/stock");
-  back("/app/stock", `Upload done: ${result!.saved} items added or updated, ${result!.skipped} rows skipped (no code or name, or a repeated code).`);
+  back("/app/stock", summary("Upload done", result!));
 }
 
 export async function runAirtableImport() {
@@ -90,5 +103,5 @@ export async function runAirtableImport() {
   }
   await audit({ email: ctx.email, companyId: ctx.companyId, action: `Stock list: Airtable import (${result!.saved} items)`, result: "Allowed" });
   revalidatePath("/app/stock");
-  back("/app/stock", `Import done: ${result!.saved} items copied, ${result!.skipped} skipped. Airtable was only read.`);
+  back("/app/stock", summary("Import done (Airtable was only read)", result!));
 }

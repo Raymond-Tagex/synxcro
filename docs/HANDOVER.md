@@ -17,6 +17,12 @@ Warehouse chain, matching the Tagex delivery app (`C:\Projects\dl-deploy`, read-
 - **Picking slips** (`/app/picking`): Draft -> Submitted -> Partially Picked -> signed Picked / Short (every line needs a picked qty; then locked, Admin can amend), serial numbers, signature, printable slip, Create delivery note (picked quantities, unit cost snapshotted), cancel (frees the request lines).
 - Delivery notes now carry `dn_number`, codes, units, serials, unit cost.
 
+## Stock import layout (migration `0006_stock_layout.sql`)
+The default layout is the Tagex stock export (`PALLADIUM_STOCK-Grid_view` CSV, 71 columns), defined once in
+`lib/warehouse/stock-layout.ts` and used by the CSV upload, the Airtable import, the template download and the export
+(`/api/stock/csv`, `?template=1`). "Palladium Stock Code" and "Stock Code" are both accepted. Columns without a home go to
+`stock_items.extra`. Tested on the real export: 3,955 rows -> 3,931 saved, 20 with no code skipped, 4 repeated codes kept once.
+
 ## Not built yet (next, in this order)
 1. Delivery notes to Tagex depth: Tagex statuses (Issued, In Transit, Delivered, Disputed, Cancelled), three colour-coded copies, reprint count, POD outstanding, variance notes, transfer ref.
 2. Stock returns against a delivery note (Tagex `api/_lib/stockreturn.js`, `mod-returns.js`).

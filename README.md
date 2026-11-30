@@ -53,9 +53,9 @@ Access Level modules used by SYNxCRO: `clients` (clients and sites), `site_visit
 
 ## Warehouse: stock list, stock requests, picking slips, numbering
 
-1. In Supabase > SQL Editor, run `supabase/migrations/0005_warehouse.sql`.
+1. In Supabase > SQL Editor, run `supabase/migrations/0005_warehouse.sql`, then `0006_stock_layout.sql`.
 2. Admin > Numbering: check the start numbers (default SR/PS/JC 50001, DN 501 a day).
-3. Stock list: upload a CSV (code + name columns at least), add items by hand, or, for Tagex, set `TAGEX_STOCK_AIRTABLE_TOKEN` in Vercel
+3. Stock list: upload a CSV in the default layout (Download template on the Stock list page; the Tagex stock export works as is), add items by hand, or, for Tagex, set `TAGEX_STOCK_AIRTABLE_TOKEN` in Vercel
    (a read-only Airtable token with `data.records:read` on the stock base) and press "Import from Airtable stock base".
 4. Give access levels the areas they need: Stock list, Stock requests, Stock request lines, Picking slips, Picking slip lines.
 

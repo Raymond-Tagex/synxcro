@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { IGNORED, LAYOUT, convert, norm, type LayoutColumn } from "./stock-layout";
 
 // Where a company's stock list can come from. The list itself is generic (stock_items):
 //   1. a CSV file the Admin uploads (any company, any stock system that can export a spreadsheet),
@@ -12,28 +13,76 @@ const TABLE = () => process.env.TAGEX_STOCK_TABLE || "tblunrbqwZld0rO1J";
 
 export const airtableStockConfigured = () => Boolean(TOKEN());
 
-const FIELDS = [
-  "Palladium Stock Code", "Product Name", "Short Description", "Unit of Measure", "Main Category", "Sub Category",
-  "Department", "Stock Type", "Status", "Current Stock", "Warehouse", "Storage Location", "Bin Number",
-  "Manufacturer", "Manufacturer Part Number", "Inventory Unit Cost", "Last Purchase Price", "Selling Price",
-];
+/** Builds stock_items rows from records keyed by heading, using the default layout. Nothing is lost:
+ *  columns the layout has no place for go into `extra`. */
+function buildRows(companyId: string, records: { id?: string; cells: Record<string, unknown> }[], source: "upload" | "airtable") {
+  const now = new Date().toISOString();
+  const seen = new Set<string>();
+  const rows: any[] = [];
+  const noCode: string[] = [];
+  const repeated: string[] = [];
+  const ignored = new Set(IGNORED.map(norm));
+  const byHeading = new Map<string, LayoutColumn>();
+  for (const c of LAYOUT) for (const h of c.headings) if (!byHeading.has(norm(h))) byHeading.set(norm(h), c);
 
-const text = (v: unknown) => {
-  if (v === null || v === undefined) return null;
-  if (typeof v === "object" && v && "name" in (v as any)) return String((v as any).name);
-  if (Array.isArray(v)) return v.map(String).join(", ") || null;
-  const s = String(v).trim();
-  return s || null;
-};
-const num = (v: unknown) => (v === null || v === undefined || v === "" || isNaN(Number(v)) ? null : Number(v));
+  for (const rec of records) {
+    const row: any = { company_id: companyId, source, synced_at: now, updated_at: now, extra: {} };
+    for (const [heading, raw] of Object.entries(rec.cells)) {
+      const key = norm(heading);
+      const col = byHeading.get(key);
+      if (col) {
+        if (row[col.column] !== undefined) continue; // the first matching heading wins
+        const v = convert(col.kind, raw);
+        if (v !== undefined) row[col.column] = v;
+      } else if (!ignored.has(key)) {
+        const v = convert("text", raw);
+        if (v !== undefined && v !== "0") row.extra[heading] = v;
+      }
+    }
+    if (typeof row.code === "string") row.code = row.code.trim();
+    if (!row.name && row.description) row.name = row.description;
+    if (!row.code) {
+      noCode.push(String(row.name ?? "(no name)"));
+      continue;
+    }
+    if (!row.name) row.name = row.code;
+    const k = String(row.code).toUpperCase();
+    if (seen.has(k)) {
+      repeated.push(row.code);
+      continue;
+    }
+    seen.add(k);
+    if (rec.id) row.source_id = rec.id;
+    rows.push(row);
+  }
+  return { rows, noCode, repeated };
+}
 
-export async function importFromAirtable(companyId: string) {
+async function save(rows: any[]) {
+  const admin = createAdminClient();
+  // Rows are saved in groups with the same columns, so a blank cell never wipes a stored value.
+  const groups = new Map<string, any[]>();
+  for (const r of rows) {
+    const key = Object.keys(r).sort().join(",");
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(r);
+  }
+  for (const group of groups.values()) {
+    for (let i = 0; i < group.length; i += 500) {
+      const { error } = await admin.from("stock_items").upsert(group.slice(i, i + 500), { onConflict: "company_id,code" });
+      if (error) throw new Error(`Saving the stock list failed: ${error.message}`);
+    }
+  }
+}
+
+export type ImportResult = { read: number; saved: number; noCode: string[]; repeated: string[] };
+
+export async function importFromAirtable(companyId: string): Promise<ImportResult> {
   if (!airtableStockConfigured()) throw new Error("The Airtable stock token (TAGEX_STOCK_AIRTABLE_TOKEN) isn't set in Vercel.");
   const records: { id: string; fields: Record<string, any> }[] = [];
   let offset = "";
   do {
     const qs = new URLSearchParams({ pageSize: "100" });
-    for (const f of FIELDS) qs.append("fields[]", f);
     if (offset) qs.set("offset", offset);
     const res = await fetch(`https://api.airtable.com/v0/${BASE()}/${TABLE()}?${qs}`, {
       headers: { Authorization: `Bearer ${TOKEN()}` },
@@ -45,79 +94,16 @@ export async function importFromAirtable(companyId: string) {
     offset = data.offset ?? "";
   } while (offset);
 
-  const now = new Date().toISOString();
-  const seen = new Set<string>();
-  const rows: any[] = [];
-  let skipped = 0;
-  for (const r of records) {
-    const f = r.fields;
-    const code = text(f["Palladium Stock Code"]);
-    const name = text(f["Product Name"]) ?? text(f["Short Description"]);
-    if (!code || !name || seen.has(code.toUpperCase())) {
-      skipped++;
-      continue;
-    }
-    seen.add(code.toUpperCase());
-    rows.push({
-      company_id: companyId,
-      code,
-      name,
-      description: text(f["Short Description"]),
-      unit: text(f["Unit of Measure"]),
-      category: text(f["Main Category"]),
-      sub_category: text(f["Sub Category"]),
-      department: text(f["Department"]),
-      stock_type: text(f["Stock Type"]),
-      status: text(f["Status"]),
-      current_stock: num(f["Current Stock"]),
-      warehouse: text(f["Warehouse"]),
-      storage_location: text(f["Storage Location"]),
-      bin_number: text(f["Bin Number"]),
-      manufacturer: text(f["Manufacturer"]),
-      manufacturer_part: text(f["Manufacturer Part Number"]),
-      unit_cost: num(f["Inventory Unit Cost"]),
-      last_purchase_price: num(f["Last Purchase Price"]),
-      selling_price: num(f["Selling Price"]),
-      source: "airtable",
-      source_id: r.id,
-      synced_at: now,
-    });
-  }
-
-  const admin = createAdminClient();
-  for (let i = 0; i < rows.length; i += 500) {
-    const { error } = await admin.from("stock_items").upsert(rows.slice(i, i + 500), { onConflict: "company_id,code" });
-    if (error) throw new Error(`Saving the stock list failed: ${error.message}`);
-  }
+  const startedAt = new Date().toISOString();
+  const { rows, noCode, repeated } = buildRows(companyId, records.map((r) => ({ id: r.id, cells: r.fields })), "airtable");
+  await save(rows);
   // Imported items no longer in the source are marked, never deleted: old requests and notes still name them.
-  await admin.from("stock_items").update({ status: "Not in source list" }).eq("company_id", companyId).eq("source", "airtable").lt("synced_at", now);
-  return { read: records.length, saved: rows.length, skipped };
+  await createAdminClient().from("stock_items").update({ status: "Not in source list" })
+    .eq("company_id", companyId).eq("source", "airtable").lt("synced_at", startedAt);
+  return { read: records.length, saved: rows.length, noCode, repeated };
 }
 
 // ── CSV upload ──────────────────────────────────────────────────────────────────
-/** Column headings we recognise (case and spacing ignored). Code and name are required. */
-const HEADINGS: Record<string, string[]> = {
-  code: ["code", "stock code", "item code", "palladium stock code", "sku", "part number", "product code"],
-  name: ["name", "product name", "item name", "description", "item description", "item"],
-  description: ["short description", "long description", "details"],
-  unit: ["unit", "unit of measure", "uom", "units"],
-  category: ["category", "main category", "group", "product group"],
-  sub_category: ["sub category", "subcategory"],
-  department: ["department"],
-  stock_type: ["stock type", "type"],
-  status: ["status"],
-  current_stock: ["current stock", "on hand", "qty on hand", "quantity on hand", "stock", "qty"],
-  warehouse: ["warehouse", "store"],
-  storage_location: ["storage location", "location"],
-  bin_number: ["bin", "bin number"],
-  manufacturer: ["manufacturer", "brand"],
-  manufacturer_part: ["manufacturer part number", "mpn", "manufacturer part"],
-  unit_cost: ["unit cost", "cost", "inventory unit cost", "cost price", "average cost"],
-  last_purchase_price: ["last purchase price", "purchase price"],
-  selling_price: ["selling price", "price", "sell price"],
-};
-const NUMERIC = new Set(["current_stock", "unit_cost", "last_purchase_price", "selling_price"]);
-
 /** Parses CSV text (commas or semicolons, quoted fields, Excel "Save as CSV"). */
 export function parseCsv(input: string): string[][] {
   const textIn = input.replace(/^\uFEFF/, "");
@@ -145,47 +131,21 @@ export function parseCsv(input: string): string[][] {
   return rows;
 }
 
-const norm = (h: string) => h.toLowerCase().replace(/[_\-]+/g, " ").replace(/\s+/g, " ").trim();
-const money = (v: string) => {
-  const cleaned = v.replace(/[R$€£\s]/g, "").replace(/,(?=\d{3}\b)/g, "").replace(",", ".");
-  return cleaned === "" || isNaN(Number(cleaned)) ? null : Number(cleaned);
-};
-
-/** Adds or updates items from an uploaded CSV, matched on stock code. Never deletes anything. */
-export async function importFromCsv(companyId: string, csv: string) {
-  const rows = parseCsv(csv);
-  if (rows.length < 2) throw new Error("That file has no rows under the headings.");
-  const headers = rows[0].map(norm);
-  const col: Record<string, number> = {};
-  for (const [key, names] of Object.entries(HEADINGS)) {
-    const i = headers.findIndex((h) => names.includes(h));
-    if (i >= 0) col[key] = i;
+/** Adds or updates items from an uploaded CSV in the default layout (or any file with code and name columns).
+ *  Matched on stock code. Never deletes anything. */
+export async function importFromCsv(companyId: string, csv: string): Promise<ImportResult> {
+  const table = parseCsv(csv);
+  if (table.length < 2) throw new Error("That file has no rows under the headings.");
+  const headers = table[0].map((h) => h.trim());
+  const known = new Set(LAYOUT.flatMap((c) => c.headings.map(norm)));
+  const codeHeads = new Set(LAYOUT[0].headings.map(norm));
+  const nameHeads = new Set(LAYOUT.find((c) => c.column === "name")!.headings.map(norm));
+  if (!headers.some((h) => codeHeads.has(norm(h))) || !headers.some((h) => nameHeads.has(norm(h)) || norm(h) === "short description")) {
+    throw new Error("The file needs a stock code column and a name column. Download the template to see the layout.");
   }
-  if (col.code === undefined || col.name === undefined) {
-    throw new Error("The file needs a stock code column and a name or description column (e.g. 'Code' and 'Name').");
-  }
-  const now = new Date().toISOString();
-  const seen = new Set<string>();
-  const out: any[] = [];
-  let skipped = 0;
-  for (const r of rows.slice(1)) {
-    const code = (r[col.code] ?? "").trim();
-    const name = (r[col.name] ?? "").trim();
-    if (!code || !name || seen.has(code.toUpperCase())) { skipped++; continue; }
-    seen.add(code.toUpperCase());
-    const item: any = { company_id: companyId, code, name, source: "upload", synced_at: now, updated_at: now };
-    for (const [key, i] of Object.entries(col)) {
-      if (key === "code" || key === "name") continue;
-      const v = (r[i] ?? "").trim();
-      if (!v) continue;
-      item[key] = NUMERIC.has(key) ? money(v) : v;
-    }
-    out.push(item);
-  }
-  const admin = createAdminClient();
-  for (let i = 0; i < out.length; i += 500) {
-    const { error } = await admin.from("stock_items").upsert(out.slice(i, i + 500), { onConflict: "company_id,code" });
-    if (error) throw new Error(`Saving the stock list failed: ${error.message}`);
-  }
-  return { read: rows.length - 1, saved: out.length, skipped, columns: Object.keys(col) };
+  void known;
+  const records = table.slice(1).map((r) => ({ cells: Object.fromEntries(headers.map((h, i) => [h, r[i] ?? ""])) }));
+  const { rows, noCode, repeated } = buildRows(companyId, records, "upload");
+  await save(rows);
+  return { read: records.length, saved: rows.length, noCode, repeated };
 }

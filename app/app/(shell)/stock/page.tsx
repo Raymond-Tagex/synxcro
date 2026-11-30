@@ -78,10 +78,15 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         <section className="card stack" style={{ maxWidth: 760 }}>
           <h2>Upload a stock list</h2>
           <p className="small muted">
-            A CSV file from any stock system. In Excel: File → Save As → CSV. It needs a code column and a name or description column.
-            We also pick up unit, category, on hand, location, bin, cost and price columns when they&apos;re there. Items are matched
-            on code: new codes are added, existing ones updated, and nothing is deleted.
+            The default layout is the Tagex stock export (Stock Code, Product Name, Unit of Measure, Current Stock, Inventory Unit Cost and the rest).
+            Download the template, fill it in or paste your export into it, then save as CSV (in Excel: File → Save As → CSV) and upload.
+            Only Stock Code and Product Name are required. Items are matched on stock code: new codes are added, existing ones updated,
+            blank cells leave what&apos;s stored, and nothing is deleted.
           </p>
+          <div className="row">
+            <a className="btn ghost small" href="/api/stock/csv?template=1">Download template</a>
+            <a className="btn ghost small" href="/api/stock/csv">Download current list</a>
+          </div>
           <form className="row" action={uploadStockCsv}>
             <input type="file" name="file" accept=".csv,text/csv" required aria-label="CSV file" />
             <SubmitButton pendingText="Uploading…" slowAfter={6} slowText="Reading the file and saving every item.">Upload</SubmitButton>
