@@ -121,8 +121,13 @@ export function ReturnUpload({ lines, templateHref }: { lines: Line[]; templateH
       {report && (
         <div className="notice small stack" role="status" style={{ gap: 4 }}>
           <strong>
-            {report.filled.length} line{report.filled.length === 1 ? "" : "s"} filled from the file.
-            {report.over.length + report.unmatched.length > 0 ? " Check the rows below." : " Check the quantities, then press Raise return."}
+            {report.filled.length === 0
+              ? report.over.length + report.unmatched.length > 0
+                ? "Nothing was filled. Check the rows below."
+                : "Nothing was filled. Enter Qty Returning in the template, then upload it again."
+              : `${report.filled.length} line${report.filled.length === 1 ? "" : "s"} filled from the file.${
+                  report.over.length + report.unmatched.length > 0 ? " Check the rows below." : " Check the quantities, then press Raise return."
+                }`}
           </strong>
           {report.filled.length > 0 && <span>Filled: {report.filled.join(" · ")}</span>}
           {report.over.length > 0 && <span>More than is left, not filled: {report.over.join(" · ")}</span>}
