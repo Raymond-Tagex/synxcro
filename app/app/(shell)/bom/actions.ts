@@ -400,7 +400,7 @@ export async function withdrawQuote(formData: FormData) {
   const who = actorName(ctx);
   await ctx.supabase.from("boms").update({ log: appendNote(bom.log, `${stamp()} · ${who}: quote from ${(quote as any).supplier_name} withdrawn (${why}).`) }).eq("id", id).eq("company_id", ctx.companyId);
   refresh(id);
-  back(path, `Quote from ${(quote as any).supplier_name} withdrawn${unchosen.length ? `; ${unchosen.length} line${unchosen.length === 1 ? "" : "s"} need a new choice` : ""}.`);
+  back(path, `Quote from ${(quote as any).supplier_name} withdrawn${unchosen.length ? `; ${unchosen.length} line${unchosen.length === 1 ? " needs" : "s need"} a new choice` : ""}.`);
 }
 
 /** Every line to buy takes its lowest standing price (the shorter lead time on a tie). Lines without a price are left. */
