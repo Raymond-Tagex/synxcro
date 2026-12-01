@@ -4,6 +4,8 @@ import { DocStatus } from "@/components/DocStatus";
 import { LineEditor } from "@/components/LineEditor";
 import { SubmitButton } from "@/components/SubmitButton";
 import { getContext } from "@/lib/company";
+import { COUNTED_REQUEST } from "@/lib/warehouse/bom";
+import { buildBom } from "../../bom/actions";
 import {
   addLines, cancelRequest, createPartSlip, createSlip, markChecked, removeLine, resetRequest, saveCounts, stockCheckOnly,
 } from "../actions";
@@ -38,6 +40,11 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
   const open = r.status === "Requested" && L.every((l) => !has(l.qty_found) && !l.picking_slip_id);
   const admin = ctx.canManageUsers;
   const fact = (k: string, v: any) => (v ? <div><span className="label">{k}</span><div>{v}</div></div> : null);
+  // Its BOM, or the button to build one once the warehouse has counted it.
+  const { data: bomRow } = ctx.can("boms", "view")
+    ? await ctx.supabase.from("boms").select("id, number, status").eq("request_id", id).neq("status", "Cancelled").maybeSingle()
+    : { data: null };
+  const mayBuild = !bomRow && COUNTED_REQUEST.includes(r.status) && ctx.can("boms", "create") && ctx.can("bom_lines", "create");
 
   return (
     <div className="stack">
@@ -50,6 +57,14 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
         </div>
         <div className="row">
           <Link className="btn ghost small" href={`/print/stock-check/${r.id}`} target="_blank">Stock-check sheet</Link>
+          {bomRow && <Link className="btn ghost small" href={`/app/bom/${(bomRow as any).id}`}>{(bomRow as any).number} ({(bomRow as any).status})</Link>}
+          {mayBuild && (
+            <form action={buildBom}>
+              <input type="hidden" name="request_id" value={r.id} />
+              <input type="hidden" name="from" value="request" />
+              <SubmitButton className="btn ghost small" pendingText="Building…">Build BOM</SubmitButton>
+            </form>
+          )}
         </div>
       </div>
       {message && <p className="notice">{message}</p>}

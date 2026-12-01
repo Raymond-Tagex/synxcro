@@ -59,8 +59,26 @@ Follows Tagex `api/_lib/stockreturn.js`. Rules in `lib/warehouse/returns.ts`, ac
   `lib/xlsx-write.ts` now writes several sheets.
 - Not done: the Tagex BOM finance reports (`mod-reports.js`, CEO summary, cash flow...) need BOMs first; clients report.
 
+## BOM phase 1 (migration `0010_bom.sql`)
+Follows Tagex `api/_lib/bom.js` (phases 2-3 there). Rules and sums in `lib/warehouse/bom.ts`, page data in
+`lib/warehouse/bom-data.ts`, actions in `app/app/(shell)/bom/actions.ts`.
+- Suppliers (`/app/suppliers`): name, short code (for PO numbers later), contact, VAT no.; retired, never deleted.
+- BOM-2026-50001 built from ONE counted stock request (Checked / Converted To Picking Slip), one standing per request
+  (unique index). Lines copy the request: qty required and the warehouse count; from stock = min(required, count),
+  to buy = the rest; warehouse unit cost snapshotted from the stock list. Category from the Tagex 16 (guessed from the
+  stock list category, editable); labour / travel / professional services are Service lines (all bought).
+  Lines can be added by hand (services, or stock not on the request).
+- Draft -> Quoting (every line needs a category) and back; Cancel with a reason. Supplier quotes while Quoting: one per
+  supplier per BOM, prices per unit ex VAT with lead time; edit, withdraw (clears choices made at its prices).
+  Each line's chosen quote line = the price it is bought at; "Choose the lowest price on every line".
+- Totals: warehouse value, to buy ex VAT, VAT (rate per BOM, 15% default), incl VAT, per supplier.
+  Printable sheet (`/print/bom/[id]`, `?qty=1` quantities only). Build BOM button on a counted stock request.
+- Access-level keys: tagex_bom, tagex_bom_lines, supplier_quotes, quote_lines, suppliers (same as Tagex).
+- Next phases: 2 quantity sign-off + two-person price approval; 3 POs per supplier, ordering, receiving;
+  4 costing per job card and the finance reports.
+
 ## Not built yet (next, in this order)
-1. TAGEX BOM / purchase orders / receiving, costing.
+1. BOM phases 2-4 (above).
 2. Then the O&M chain: scheduler, tickets, job cards and their reports (`C:\Projects\om-jc-logistics`).
 
 ## Verified on the live site (30 Nov 2026)

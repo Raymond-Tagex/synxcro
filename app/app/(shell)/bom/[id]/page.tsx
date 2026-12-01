@@ -1,0 +1,360 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { DocStatus } from "@/components/DocStatus";
+import { SubmitButton } from "@/components/SubmitButton";
+import { getContext } from "@/lib/company";
+import { BOM_CATEGORIES, BOM_OPEN, UNCATEGORISED } from "@/lib/warehouse/bom";
+import { loadBomView, type QuoteLineView } from "@/lib/warehouse/bom-data";
+import { rand } from "@/lib/warehouse/returns";
+import { addBomLine, addQuote, cancelBom, chooseLowest, saveBomHeader, saveBomLines, setBomStatus, updateQuote, withdrawQuote } from "../actions";
+
+export const metadata = { title: "BOM" };
+
+const qty = (n: number | null | undefined) => (n === null || n === undefined ? "—" : Number(n).toLocaleString("en-ZA", { maximumFractionDigits: 3 }));
+const when = (iso: string) => new Date(iso).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", dateStyle: "medium", timeStyle: "short" });
+
+export default async function BomPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ message?: string }> }) {
+  const { id } = await params;
+  const { message } = await searchParams;
+  const ctx = await getContext();
+  if (!ctx.can("boms", "view")) notFound();
+  const view = await loadBomView(ctx, id);
+  if (!view) notFound();
+  const { bom, lines, quotes, quoteLines, totals, vatRate, bySupplier } = view;
+
+  const open = BOM_OPEN.includes(bom.status);
+  const canEditBom = open && ctx.can("boms", "edit");
+  const canEditLines = open && ctx.can("bom_lines", "edit");
+  const canAddLine = open && ctx.can("bom_lines", "create");
+  const canQuote = open && ctx.can("quotes", "create") && ctx.can("quote_lines", "create");
+  const canEditQuote = open && ctx.can("quotes", "edit") && ctx.can("quote_lines", "edit");
+  const toBuy = lines.filter((l) => l.toOrder > 0);
+  const standingQuotes = quotes.filter((q) => q.status === "Received");
+  const quotedSuppliers = new Set(standingQuotes.map((q) => q.supplier_id));
+
+  const { data: supplierRows } = canQuote
+    ? await ctx.supabase.from("suppliers").select("id, name").eq("company_id", ctx.companyId).eq("active", true).order("name")
+    : { data: [] as any[] };
+  const suppliers = ((supplierRows ?? []) as any[]).filter((s) => !quotedSuppliers.has(s.id));
+  const priceOn = (quoteId: string, lineId: string) => quoteLines.find((ql) => ql.quote_id === quoteId && ql.bom_line_id === lineId);
+
+  // Lines grouped by category, in sheet order.
+  const groups: { category: string; lines: typeof lines }[] = [];
+  for (const l of lines) {
+    const g = groups[groups.length - 1];
+    if (g && g.category === l.category) g.lines.push(l);
+    else groups.push({ category: l.category, lines: [l] });
+  }
+
+  const priceTable = (quoteId: string | null) => (
+    <div className="tablewrap">
+      <table className="list">
+        <thead><tr><th>#</th><th>Item</th><th className="num">To buy</th><th>Unit price ex VAT (R)</th><th>Lead time (days)</th><th>Note</th></tr></thead>
+        <tbody>
+          {toBuy.map((l) => {
+            const ql = quoteId ? priceOn(quoteId, l.id) : undefined;
+            return (
+              <tr key={l.id}>
+                <td>{l.line_no}</td>
+                <td>{l.code ? <strong>{l.code} </strong> : null}{l.description}<div className="small muted">{l.category}</div></td>
+                <td className="num">{qty(l.toOrder)} {l.unit ?? ""}</td>
+                <td><input name={`price_${l.id}`} inputMode="decimal" defaultValue={ql ? String(ql.unit_price) : ""} style={{ width: 120 }} aria-label={`Unit price, line ${l.line_no}`} /></td>
+                <td><input name={`lead_${l.id}`} inputMode="numeric" defaultValue={ql?.lead_time_days ?? ""} style={{ width: 80 }} aria-label={`Lead time, line ${l.line_no}`} /></td>
+                <td><input name={`qnote_${l.id}`} defaultValue={ql?.note ?? ""} style={{ minWidth: 120 }} aria-label={`Note, line ${l.line_no}`} /></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  return (
+    <div className="stack">
+      <p className="small"><Link href="/app/bom">← BOMs</Link></p>
+      <div className="pagehead">
+        <div>
+          <p className="label">BOM</p>
+          <h1>{bom.number} <DocStatus value={bom.status} /></h1>
+          <p className="muted">
+            From <Link href={`/app/requests/${bom.request_id}`}>{bom.request_number}</Link>
+            {bom.site_name ? ` · ${bom.site_name}` : ""}{bom.title ? ` · ${bom.title}` : ""}
+          </p>
+        </div>
+        <div className="row">
+          <a className="btn ghost small" href={`/print/bom/${bom.id}`}>Print BOM sheet</a>
+          <a className="btn ghost small" href={`/print/bom/${bom.id}?qty=1`}>Print quantities only</a>
+        </div>
+      </div>
+      {message && <p className="notice">{message}</p>}
+      {bom.status === "Cancelled" && <p className="notice">Cancelled: {bom.cancel_reason}</p>}
+
+      <section className="grid cols-3">
+        <div className="card stack" style={{ gap: 4 }}>
+          <span className="label">From the shelf (warehouse value)</span>
+          <span className="stat"><span className="value" style={{ fontSize: 28 }}>{rand(totals.warehouseValue)}</span></span>
+          {totals.linesNoCost > 0 && <span className="small muted">{totals.linesNoCost} line{totals.linesNoCost === 1 ? "" : "s"} from stock with no unit cost on the stock list.</span>}
+        </div>
+        <div className="card stack" style={{ gap: 4 }}>
+          <span className="label">To buy, ex VAT</span>
+          <span className="stat"><span className="value" style={{ fontSize: 28 }}>{rand(totals.toBuyExVat)}</span></span>
+          <span className="small muted">
+            {totals.linesToBuy} line{totals.linesToBuy === 1 ? "" : "s"} to buy
+            {totals.linesUnpriced ? ` · ${totals.linesUnpriced} without a chosen price yet` : " · every line priced"}
+          </span>
+        </div>
+        <div className="card stack" style={{ gap: 4 }}>
+          <span className="label">To buy, incl VAT ({Math.round(vatRate * 10000) / 100}%)</span>
+          <span className="stat"><span className="value" style={{ fontSize: 28 }}>{rand(totals.toBuyInclVat)}</span></span>
+          <span className="small muted">VAT {rand(totals.vat)}</span>
+        </div>
+      </section>
+
+      {bySupplier.length > 0 && (
+        <p className="small">
+          <strong>By supplier, at the chosen prices:</strong> {bySupplier.map((s) => `${s.name} ${rand(s.exVat)} (${s.lines} line${s.lines === 1 ? "" : "s"})`).join(" · ")}
+        </p>
+      )}
+
+      {canEditBom && (
+        <div className="row">
+          {bom.status === "Draft" && (
+            <form action={setBomStatus}>
+              <input type="hidden" name="id" value={bom.id} />
+              <input type="hidden" name="to" value="Quoting" />
+              <SubmitButton className="btn primary" pendingText="Sending…">Send out for quotes</SubmitButton>
+            </form>
+          )}
+          {bom.status === "Quoting" && (
+            <form action={setBomStatus}>
+              <input type="hidden" name="id" value={bom.id} />
+              <input type="hidden" name="to" value="Draft" />
+              <SubmitButton className="btn ghost" pendingText="Saving…">Back to Draft</SubmitButton>
+            </form>
+          )}
+          {canEditLines && standingQuotes.length > 0 && (
+            <form action={chooseLowest}>
+              <input type="hidden" name="id" value={bom.id} />
+              <SubmitButton className="btn ghost" pendingText="Choosing…">Choose the lowest price on every line</SubmitButton>
+            </form>
+          )}
+        </div>
+      )}
+
+      <form action={saveBomLines} className="stack">
+        <input type="hidden" name="id" value={bom.id} />
+        <div className="tablewrap">
+          <table className="list">
+            <thead>
+              <tr>
+                <th>#</th><th>Item</th><th>Category</th><th className="num">Required</th><th className="num">Warehouse</th><th className="num">From stock</th>
+                <th className="num">To buy</th><th className="num">Unit cost</th><th>Buy from (price ex VAT)</th><th className="num">Line total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((g) => [
+                <tr key={`h-${g.category}`}><td colSpan={10} style={{ background: "var(--surface-sunk)" }}><strong>{g.category}</strong></td></tr>,
+                ...g.lines.map((l) => {
+                  const handAdded = !l.request_line_id;
+                  return (
+                    <tr key={l.id}>
+                      <td>{l.line_no}</td>
+                      <td style={{ minWidth: 220 }}>
+                        {canEditLines && handAdded ? (
+                          <div className="stack" style={{ gap: 4 }}>
+                            <input name={`desc_${l.id}`} defaultValue={l.description} aria-label={`Description, line ${l.line_no}`} />
+                            <input name={`unit_${l.id}`} defaultValue={l.unit ?? ""} placeholder="Unit" style={{ width: 100 }} aria-label={`Unit, line ${l.line_no}`} />
+                          </div>
+                        ) : (
+                          <>{l.code ? <strong>{l.code} </strong> : null}{l.description}{l.unit ? <span className="muted"> · {l.unit}</span> : null}</>
+                        )}
+                        <div className="small muted">{l.line_type === "Service" ? "Service" : handAdded ? "Added by hand" : "From the request"}</div>
+                        {canEditLines ? (
+                          <input name={`note_${l.id}`} defaultValue={l.note ?? ""} placeholder="Note" style={{ marginTop: 4 }} aria-label={`Note, line ${l.line_no}`} />
+                        ) : l.note ? (
+                          <div className="small">{l.note}</div>
+                        ) : null}
+                      </td>
+                      <td>
+                        {canEditLines ? (
+                          <select name={`category_${l.id}`} defaultValue={l.categorySet ? l.category : ""} aria-label={`Category, line ${l.line_no}`} style={{ minWidth: 170 }}>
+                            <option value="">{UNCATEGORISED}</option>
+                            {BOM_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+                          </select>
+                        ) : (
+                          <span className="small">{l.category}</span>
+                        )}
+                      </td>
+                      <td className="num">
+                        {canEditLines && handAdded ? (
+                          <input name={`qty_${l.id}`} inputMode="decimal" defaultValue={String(l.qty_required)} style={{ width: 80 }} aria-label={`Quantity, line ${l.line_no}`} />
+                        ) : (
+                          qty(l.qty_required)
+                        )}
+                      </td>
+                      <td className="num">{l.line_type === "Service" ? "—" : qty(l.qty_warehouse)}</td>
+                      <td className="num">{qty(l.fromStock)}</td>
+                      <td className="num"><strong>{qty(l.toOrder)}</strong></td>
+                      <td className="num">{l.warehouse_unit_cost === null ? "—" : rand(Number(l.warehouse_unit_cost))}</td>
+                      <td style={{ minWidth: 200 }}>
+                        {l.toOrder <= 0 ? (
+                          <span className="small muted">Nothing to buy</span>
+                        ) : l.prices.length === 0 ? (
+                          <span className="small muted">No price yet</span>
+                        ) : canEditLines ? (
+                          <select name={`choice_${l.id}`} defaultValue={l.chosen?.ql.id ?? ""} aria-label={`Buy from, line ${l.line_no}`}>
+                            <option value="">Not chosen</option>
+                            {(l.prices as QuoteLineView[]).map((p) => {
+                              const qt = quotes.find((x) => x.id === p.quote_id);
+                              return <option key={p.id} value={p.id}>{qt?.supplier_name} · {rand(p.unit_price)}{p.lead_time_days !== null ? ` · ${p.lead_time_days}d` : ""}</option>;
+                            })}
+                          </select>
+                        ) : l.chosen ? (
+                          <span>{l.chosen.quote.supplier_name} · {rand(l.chosen.ql.unit_price)}</span>
+                        ) : (
+                          <span className="small muted">Not chosen</span>
+                        )}
+                      </td>
+                      <td className="num">{l.lineTotal === null ? "—" : rand(l.lineTotal)}</td>
+                    </tr>
+                  );
+                }),
+              ])}
+            </tbody>
+          </table>
+        </div>
+        {canEditLines && <div><SubmitButton pendingText="Saving…">Save lines and choices</SubmitButton></div>}
+      </form>
+
+      <section className="stack">
+        <h2>Supplier quotes</h2>
+        {quotes.length === 0 && <p className="small muted">No quotes yet.{bom.status === "Draft" ? " Send the BOM out for quotes first." : ""}</p>}
+        {quotes.map((qt) => {
+          const priced = quoteLines.filter((ql) => ql.quote_id === qt.id);
+          const total = Math.round(priced.reduce((t, ql) => t + (lines.find((l) => l.id === ql.bom_line_id)?.toOrder ?? 0) * ql.unit_price, 0) * 100) / 100;
+          return (
+            <details key={qt.id} className="card">
+              <summary>
+                <strong>{qt.supplier_name}</strong> · {qt.status} · {priced.length} of {toBuy.length} lines priced · {rand(total)} ex VAT for what it prices
+                {qt.quote_ref ? ` · ref ${qt.quote_ref}` : ""}{qt.valid_until ? ` · valid until ${qt.valid_until}` : ""}
+              </summary>
+              {qt.status === "Withdrawn" ? (
+                <p className="small" style={{ marginTop: 8 }}>Withdrawn: {qt.withdrawn_reason}</p>
+              ) : canEditQuote ? (
+                <div className="stack" style={{ marginTop: 12 }}>
+                  <form action={updateQuote} className="stack">
+                    <input type="hidden" name="id" value={bom.id} />
+                    <input type="hidden" name="quote_id" value={qt.id} />
+                    <div className="grid cols-3">
+                      <label className="field"><span>Quote reference</span><input name="quote_ref" defaultValue={qt.quote_ref ?? ""} /></label>
+                      <label className="field"><span>Quote date</span><input type="date" name="quote_date" defaultValue={qt.quote_date ?? ""} /></label>
+                      <label className="field"><span>Valid until</span><input type="date" name="valid_until" defaultValue={qt.valid_until ?? ""} /></label>
+                    </div>
+                    {priceTable(qt.id)}
+                    <label className="field"><span>Notes</span><input name="notes" defaultValue={qt.notes ?? ""} /></label>
+                    <p className="small muted" style={{ margin: 0 }}>A price left blank on a line already priced is kept.</p>
+                    <div><SubmitButton pendingText="Saving…">Save quote</SubmitButton></div>
+                  </form>
+                  <form action={withdrawQuote} className="row">
+                    <input type="hidden" name="id" value={bom.id} />
+                    <input type="hidden" name="quote_id" value={qt.id} />
+                    <input name="reason" required minLength={3} placeholder="Why it is withdrawn" aria-label="Reason the quote is withdrawn" style={{ maxWidth: 320 }} />
+                    <SubmitButton className="btn ghost small" pendingText="Withdrawing…">Withdraw quote</SubmitButton>
+                  </form>
+                </div>
+              ) : null}
+            </details>
+          );
+        })}
+
+        {canQuote && bom.status === "Quoting" && toBuy.length > 0 && (
+          <details className="card" open={standingQuotes.length === 0}>
+            <summary><strong>Add a supplier's quote</strong></summary>
+            {suppliers.length === 0 ? (
+              <p className="small" style={{ marginTop: 8 }}>
+                Every active supplier already has a quote on this BOM. <Link href="/app/suppliers">Add a supplier</Link> first.
+              </p>
+            ) : (
+              <form action={addQuote} className="stack" style={{ marginTop: 12 }}>
+                <input type="hidden" name="id" value={bom.id} />
+                <div className="grid cols-3">
+                  <label className="field">
+                    <span>Supplier</span>
+                    <select name="supplier_id" required defaultValue="">
+                      <option value="" disabled>Choose a supplier</option>
+                      {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="field"><span>Quote reference</span><input name="quote_ref" /></label>
+                  <label className="field"><span>Quote date</span><input type="date" name="quote_date" /></label>
+                  <label className="field"><span>Valid until</span><input type="date" name="valid_until" /></label>
+                </div>
+                <p className="small muted" style={{ margin: 0 }}>Prices per unit, in rand, ex VAT. Leave a line blank if the supplier didn't quote it.</p>
+                {priceTable(null)}
+                <label className="field"><span>Notes</span><input name="notes" /></label>
+                <div><SubmitButton pendingText="Saving…">Save quote</SubmitButton></div>
+              </form>
+            )}
+          </details>
+        )}
+      </section>
+
+      {canAddLine && (
+        <details className="card">
+          <summary><strong>Add a line</strong> (labour, travel, or stock not on the request)</summary>
+          <form action={addBomLine} className="stack" style={{ marginTop: 12 }}>
+            <input type="hidden" name="id" value={bom.id} />
+            <div className="grid cols-3">
+              <label className="field">
+                <span>Category</span>
+                <select name="category" defaultValue="">
+                  <option value="">{UNCATEGORISED}</option>
+                  {BOM_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+                </select>
+              </label>
+              <label className="field"><span>Stock code (optional)</span><input name="code" placeholder="From the stock list" /></label>
+              <label className="field"><span>Description</span><input name="description" placeholder="Taken from the stock list if blank" /></label>
+              <label className="field"><span>Quantity</span><input name="qty" inputMode="decimal" required /></label>
+              <label className="field"><span>Unit</span><input name="unit" placeholder="e.g. Each, Day, Hour" /></label>
+            </div>
+            <p className="small muted" style={{ margin: 0 }}>A line added here has no warehouse count, so all of it is to be bought. Labour, travel and professional services are services.</p>
+            <div><SubmitButton pendingText="Adding…">Add line</SubmitButton></div>
+          </form>
+        </details>
+      )}
+
+      {canEditBom && (
+        <details className="card">
+          <summary>Details: title, notes and VAT</summary>
+          <form action={saveBomHeader} className="stack" style={{ marginTop: 12 }}>
+            <input type="hidden" name="id" value={bom.id} />
+            <div className="grid cols-3">
+              <label className="field"><span>Title</span><input name="title" defaultValue={bom.title ?? ""} /></label>
+              <label className="field"><span>VAT %</span><input name="vat_pct" inputMode="decimal" defaultValue={String(Math.round(vatRate * 10000) / 100)} /></label>
+            </div>
+            <label className="field"><span>Notes</span><textarea name="notes" rows={2} defaultValue={bom.notes ?? ""} /></label>
+            <div><SubmitButton pendingText="Saving…">Save details</SubmitButton></div>
+          </form>
+        </details>
+      )}
+
+      <section className="card stack" style={{ gap: 6 }}>
+        <h2>BOM log</h2>
+        <p className="small muted" style={{ margin: 0 }}>Built by {bom.created_by_name ?? bom.created_by_email} · {when(bom.created_at)}</p>
+        {bom.log && <p className="small" style={{ whiteSpace: "pre-line", margin: 0 }}>{bom.log}</p>}
+      </section>
+
+      {canEditBom && (
+        <details className="card">
+          <summary>Cancel this BOM</summary>
+          <form action={cancelBom} className="stack" style={{ marginTop: 12, gap: 8 }}>
+            <input type="hidden" name="id" value={bom.id} />
+            <label className="field"><span>Reason</span><input name="reason" required minLength={6} /></label>
+            <p className="small muted" style={{ margin: 0 }}>The request can then have a new BOM built.</p>
+            <div><SubmitButton className="btn ghost" pendingText="Cancelling…">Cancel BOM</SubmitButton></div>
+          </form>
+        </details>
+      )}
+    </div>
+  );
+}
