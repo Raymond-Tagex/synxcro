@@ -1,205 +1,141 @@
-import { Status, JOB_TYPES } from "@/components/Status";
-import { formatDate, getContext, todayISO } from "@/lib/company";
-import { createJob, setJobStatus } from "./actions";
-import { SubmitButton } from "@/components/SubmitButton";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getContext, todayISO } from "@/lib/company";
+import { companyPeople } from "@/lib/om/people";
+import { PRIORITY_TONE, VISIT_TONE, addDays, isDate, mondayOf, sastDate, sastDayBounds, sastTime } from "@/lib/om/visits";
 
 export const metadata = { title: "Schedule" };
 
-const NEXT: Record<string, { status: string; label: string }> = {
-  planned: { status: "in_progress", label: "Start" },
-  in_progress: { status: "done", label: "Mark done" },
-};
+type View = "month" | "week" | "day";
+const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d + "T00:00:00").toLocaleDateString("en-ZA", o);
 
-function addDays(iso: string, n: number) {
-  const d = new Date(iso + "T00:00:00Z");
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
-function mondayOf(iso: string) {
-  const d = new Date(iso + "T00:00:00Z");
-  const back = (d.getUTCDay() + 6) % 7; // Monday = 0
-  return addDays(iso, -back);
-}
-
-function ViewTabs({ week }: { week: boolean }) {
-  return (
-    <div className="row" role="tablist" aria-label="Schedule view">
-      <a className={`btn small ${week ? "dark" : "ghost"}`} href="/app/schedule?view=week" aria-current={week ? "page" : undefined}>Week</a>
-      <a className={`btn small ${week ? "ghost" : "dark"}`} href="/app/schedule" aria-current={week ? undefined : "page"}>List</a>
-    </div>
-  );
-}
-
-async function WeekView({ start }: { start?: string }) {
-  const { supabase, hidden } = await getContext();
+/** The site visit calendar (Tagex O&M scheduler): month, week or day, everyone's or one technician's. */
+export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ view?: string; date?: string; tech?: string; message?: string }> }) {
+  const sp = await searchParams;
+  const ctx = await getContext();
+  if (!ctx.can("jobs", "view")) notFound();
   const today = todayISO();
-  const monday = mondayOf(start && /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : today);
-  const sunday = addDays(monday, 6);
-  const { data } = await supabase
-    .from("jobs")
-    .select("id, jc_number, title, job_type, status, scheduled_date, start_time, crew, sites(name)")
-    .gte("scheduled_date", monday)
-    .lte("scheduled_date", sunday)
-    .order("start_time", { ascending: true, nullsFirst: true })
-    .limit(500);
-  const rows = (data ?? []) as any[];
-  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-  const siteName = (s: any) => (Array.isArray(s) ? s[0]?.name : s?.name) ?? "No site";
-  const hideCrew = hidden("jobs", "crew");
-  const label = (iso: string) =>
-    new Date(iso + "T00:00:00").toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" });
+  const view: View = sp.view === "month" || sp.view === "day" ? sp.view : "week";
+  const date = isDate(sp.date) ? (sp.date as string) : today;
 
-  return (
-    <div className="stack">
-      <div className="pagehead">
-        <div>
-          <p className="label">Schedule · Week</p>
-          <h1>{label(monday)} – {label(sunday)}</h1>
-        </div>
-        <div className="row">
-          <a className="btn ghost small" href={`/app/schedule?view=week&start=${addDays(monday, -7)}`} aria-label="Previous week">← Previous</a>
-          <a className="btn ghost small" href="/app/schedule?view=week">This week</a>
-          <a className="btn ghost small" href={`/app/schedule?view=week&start=${addDays(monday, 7)}`} aria-label="Next week">Next →</a>
-          <ViewTabs week />
-        </div>
-      </div>
-      <div className="week">
-        {days.map((d) => {
-          const list = rows.filter((j) => j.scheduled_date === d);
-          return (
-            <section key={d} className={`day${d === today ? " today" : ""}`} aria-label={formatDate(d)}>
-              <h3>{formatDate(d)}{d === today ? " · Today" : ""}</h3>
-              {list.length === 0 && <p className="small muted">No jobs</p>}
-              {list.map((j) => (
-                <div key={j.id} className="wjob">
-                  <div className="small num muted">{j.start_time ? String(j.start_time).slice(0, 5) : "Any time"} · {JOB_TYPES[j.job_type]}</div>
-                  <strong>{j.jc_number ? `${j.jc_number} · ` : ""}{j.title}</strong>
-                  <div className="small muted">{siteName(j.sites)}{j.crew && !hideCrew ? " · " + j.crew : ""}</div>
-                  <Status value={j.status} />
-                </div>
-              ))}
-            </section>
-          );
-        })}
-      </div>
-      <p className="small"><a href="/app/schedule#new">Add a job</a></p>
-    </div>
-  );
-}
-
-export default async function SchedulePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ message?: string; show?: string; view?: string; start?: string }>;
-}) {
-  const { message, show, view, start } = await searchParams;
-  if (view === "week") return <WeekView start={start} />;
-  const { supabase, can, hidden, canManageUsers } = await getContext();
-  const today = todayISO();
-  const past = show === "past";
-
-  let query = supabase
-    .from("jobs")
-    .select("id, jc_number, title, job_type, status, scheduled_date, start_time, crew, notes, sites(name)")
-    .limit(200);
-  query = past
-    ? query.lt("scheduled_date", today).order("scheduled_date", { ascending: false })
-    : query.or(`scheduled_date.gte.${today},scheduled_date.is.null`).order("scheduled_date", { ascending: true, nullsFirst: false });
-  const [{ data: jobs }, { data: sites }] = await Promise.all([
-    query.order("start_time", { ascending: true }),
-    supabase.from("sites").select("id, name").order("name"),
-  ]);
-
-  const rows = (jobs ?? []) as any[];
-  const groups = new Map<string, any[]>();
-  for (const j of rows) {
-    const key = j.scheduled_date ?? "";
-    groups.set(key, [...(groups.get(key) ?? []), j]);
+  // The range on screen.
+  let from: string, to: string, prev: string, next: string, title: string;
+  if (view === "day") {
+    from = date; to = date; prev = addDays(date, -1); next = addDays(date, 1);
+    title = fmt(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  } else if (view === "week") {
+    from = mondayOf(date); to = addDays(from, 6); prev = addDays(from, -7); next = addDays(from, 7);
+    title = `${fmt(from, { day: "numeric", month: "short" })} – ${fmt(to, { day: "numeric", month: "short", year: "numeric" })}`;
+  } else {
+    const first = date.slice(0, 8) + "01";
+    from = mondayOf(first); to = addDays(from, 41);
+    const m = new Date(first + "T00:00:00Z");
+    prev = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
+    next = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
+    title = fmt(first, { month: "long", year: "numeric" });
   }
-  const siteName = (s: any) => (Array.isArray(s) ? s[0]?.name : s?.name) ?? "No site";
-  const canCreate = can("jobs", "create");
-  const canEdit = can("jobs", "edit");
-  const hideCrew = hidden("jobs", "crew");
-  const hideNotes = hidden("jobs", "notes");
+
+  const people = await companyPeople(ctx);
+  const tech = sp.tech === "me" ? ctx.userId : sp.tech && people.some((p) => p.user_id === sp.tech) ? sp.tech : "";
+  let q = ctx.supabase
+    .from("site_visits")
+    .select("id, starts_at, ends_at, status, priority, visit_type, job_id, jobs(jc_number, title, sites(name)), visit_technicians(user_id, name)")
+    .eq("company_id", ctx.companyId)
+    .gte("starts_at", sastDayBounds(from).from)
+    .lt("starts_at", sastDayBounds(to).to)
+    .order("starts_at")
+    .limit(1000);
+  const { data } = await q;
+  let visits = (data ?? []) as any[];
+  if (tech) visits = visits.filter((v) => (v.visit_technicians ?? []).some((t: any) => t.user_id === tech));
+  const byDay = new Map<string, any[]>();
+  for (const v of visits) byDay.set(sastDate(v.starts_at), [...(byDay.get(sastDate(v.starts_at)) ?? []), v]);
+
+  const link = (o: Record<string, string>) => `/app/schedule?${new URLSearchParams({ view, date, ...(tech ? { tech: sp.tech === "me" ? "me" : tech } : {}), ...o }).toString()}`;
+  const one = (x: any) => (Array.isArray(x) ? x[0] : x);
+  const card = (v: any, full = false) => {
+    const job = one(v.jobs);
+    const techs = (v.visit_technicians ?? []).map((t: any) => t.name).join(", ");
+    return (
+      <Link key={v.id} href={`/app/schedule/visit/${v.id}`} className="wjob" style={{ display: "block", color: "inherit", textDecoration: "none", opacity: ["Cancelled", "Rescheduled"].includes(v.status) ? 0.55 : 1 }}>
+        <div className="small num muted">{sastTime(v.starts_at)}–{sastTime(v.ends_at)} · {v.visit_type}</div>
+        <strong>{job?.jc_number ? `${job.jc_number} · ` : ""}{job?.title ?? "Job card"}</strong>
+        <div className="small muted">{one(job?.sites)?.name ?? "No site"}{techs ? ` · ${techs}` : " · no technician"}</div>
+        <div className="row" style={{ gap: 4, marginTop: 4 }}>
+          <span className={`pill ${VISIT_TONE[v.status] ?? ""}`}>{v.status}</span>
+          {(full || v.priority !== "Normal") && <span className={`pill ${PRIORITY_TONE[v.priority] ?? ""}`}>{v.priority}</span>}
+        </div>
+      </Link>
+    );
+  };
+  const days = view === "day" ? [date] : Array.from({ length: view === "week" ? 7 : 42 }, (_, i) => addDays(from, i));
+  const monthOf = date.slice(0, 7);
 
   return (
     <div className="stack">
       <div className="pagehead">
         <div>
-          <p className="label">Schedule</p>
-          <h1>{past ? "Past jobs" : "Upcoming jobs"}</h1>
+          <p className="label">Schedule · site visits</p>
+          <h1>{title}</h1>
         </div>
         <div className="row">
-          <a className="btn ghost small" href={past ? "/app/schedule" : "/app/schedule?show=past"}>
-            {past ? "Show upcoming" : "Show past jobs"}
-          </a>
-          <ViewTabs week={false} />
+          {ctx.can("jobs", "create") && <Link className="btn primary small" href={`/app/schedule/visit/new?date=${view === "day" ? date : today}`}>Book a visit</Link>}
+          <Link className="btn ghost small" href="/app/schedule/jobs">Job cards</Link>
         </div>
       </div>
-      {message && <p className="notice error">{message}</p>}
+      {sp.message && <p className="notice">{sp.message}</p>}
 
-      {groups.size === 0 && <p className="card empty">No jobs yet. Add the first one below.</p>}
-      {[...groups.entries()].map(([date, list]) => (
-        <section key={date || "none"} className="stack" style={{ gap: 8 }}>
-          <h3>{date ? (date === today ? "Today · " + formatDate(date) : formatDate(date)) : "Not scheduled yet"}</h3>
-          <div className="tablewrap">
-            <table className="list">
-              <thead>
-                <tr><th>Time</th><th>Job</th><th>Type</th><th>Site</th><th>Crew</th><th>Status</th><th></th></tr>
-              </thead>
-              <tbody>
-                {list.map((j) => (
-                  <tr key={j.id}>
-                    <td className="num">{j.start_time ? String(j.start_time).slice(0, 5) : "—"}</td>
-                    <td><strong>{j.jc_number ? `${j.jc_number} · ` : ""}{j.title}</strong>{j.notes && !hideNotes && <div className="small muted">{j.notes}</div>}</td>
-                    <td>{JOB_TYPES[j.job_type]}</td>
-                    <td>{siteName(j.sites)}</td>
-                    <td>{hideCrew ? "Hidden" : j.crew ?? "—"}</td>
-                    <td><Status value={j.status} /></td>
-                    <td>
-                      {canEdit && NEXT[j.status] && (
-                        <form action={setJobStatus}>
-                          <input type="hidden" name="id" value={j.id} />
-                          <input type="hidden" name="status" value={NEXT[j.status].status} />
-                          <SubmitButton className="btn small dark">{NEXT[j.status].label}</SubmitButton>
-                        </form>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ))}
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <div className="row" role="tablist" aria-label="Calendar view">
+          {(["month", "week", "day"] as View[]).map((v) => (
+            <Link key={v} className={`btn small ${view === v ? "dark" : "ghost"}`} href={`/app/schedule?${new URLSearchParams({ view: v, date, ...(sp.tech ? { tech: sp.tech } : {}) })}`} aria-current={view === v ? "page" : undefined}>
+              {v[0].toUpperCase() + v.slice(1)}
+            </Link>
+          ))}
+        </div>
+        <div className="row">
+          <Link className="btn ghost small" href={link({ date: prev })} aria-label="Earlier">← Earlier</Link>
+          <Link className="btn ghost small" href={link({ date: today })}>Today</Link>
+          <Link className="btn ghost small" href={link({ date: next })} aria-label="Later">Later →</Link>
+        </div>
+        <form className="row" action="/app/schedule">
+          <input type="hidden" name="view" value={view} />
+          <input type="hidden" name="date" value={date} />
+          <select name="tech" defaultValue={sp.tech ?? ""} aria-label="Technician" style={{ maxWidth: 220 }}>
+            <option value="">Every technician</option>
+            <option value="me">My visits</option>
+            {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
+          </select>
+          <button className="btn ghost small" type="submit">Show</button>
+        </form>
+      </div>
 
-      {canCreate && (
-        <section id="new" className="card stack">
-          <h2>New job</h2>
-          <form className="form grid cols-2" action={createJob}>
-            <label className="field"><span>Job title</span><input name="title" required placeholder="e.g. Quarterly inverter service" /></label>
-            {canManageUsers && (
-              <label className="field"><span>Job card number (Admin, optional)</span><input name="jc_number" placeholder="Leave blank to issue the next number" /></label>
-            )}
-            <label className="field"><span>Type</span>
-              <select name="job_type" defaultValue="om">
-                {Object.entries(JOB_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-            </label>
-            <label className="field"><span>Site</span>
-              <select name="site_id" defaultValue="">
-                <option value="">No site yet</option>
-                {(sites ?? []).map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </label>
-            <label className="field"><span>Crew</span><input name="crew" placeholder="e.g. Team A: Sipho, Johan" /></label>
-            <label className="field"><span>Date</span><input name="scheduled_date" type="date" defaultValue={today} /></label>
-            <label className="field"><span>Start time</span><input name="start_time" type="time" /></label>
-            <label className="field" style={{ gridColumn: "1 / -1" }}><span>Notes</span><textarea name="notes" rows={2} /></label>
-            <div><SubmitButton className="btn primary">Add job</SubmitButton></div>
-          </form>
-        </section>
+      {view === "day" ? (
+        <div className="stack" style={{ gap: 8 }}>
+          {(byDay.get(date) ?? []).length === 0 && <p className="card empty">No visits on this day.</p>}
+          {(byDay.get(date) ?? []).map((v) => card(v, true))}
+        </div>
+      ) : (
+        <div className={view === "week" ? "week" : "month"}>
+          {view === "month" && ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="label month-head">{d}</div>)}
+          {days.map((d) => {
+            const list = byDay.get(d) ?? [];
+            const out = view === "month" && d.slice(0, 7) !== monthOf;
+            return (
+              <section key={d} className={`day${d === today ? " today" : ""}`} aria-label={fmt(d, { weekday: "long", day: "numeric", month: "long" })} style={out ? { opacity: 0.5 } : undefined}>
+                <h3>
+                  <Link href={`/app/schedule?${new URLSearchParams({ view: "day", date: d, ...(sp.tech ? { tech: sp.tech } : {}) })}`} style={{ color: "inherit" }}>
+                    {view === "month" ? fmt(d, { day: "numeric" }) : fmt(d, { weekday: "short", day: "numeric", month: "short" })}
+                  </Link>
+                  {d === today ? " · Today" : ""}
+                </h3>
+                {view === "week" && list.length === 0 && <p className="small muted">No visits</p>}
+                {(view === "month" ? list.slice(0, 3) : list).map((v) => card(v))}
+                {view === "month" && list.length > 3 && <Link className="small" href={`/app/schedule?view=day&date=${d}`}>+{list.length - 3} more</Link>}
+              </section>
+            );
+          })}
+        </div>
       )}
     </div>
   );

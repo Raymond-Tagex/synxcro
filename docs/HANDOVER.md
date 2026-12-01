@@ -135,9 +135,26 @@ Follows Tagex `api/_lib/bomreport.js`. Sums in `lib/finance/bom-report-math.ts` 
   per line while the BOM is open. Calendar fortnights from Monday 1 Jan 2024, the same on every BOM.
 - Not from Tagex: the DELV bucket (stock already issued against a BOM) and FN1-numbered fortnights per BOM.
 
+## O&M phase 1: scheduler and job cards (migration `0018_site_visits.sql`)
+Follows `C:\Projects\om-jc-logistics` (reference only). A job card (`jobs`) is the job; its time on site is one or more
+`site_visits`, each with `visit_technicians` (company people, from `company_people(cid)`).
+- Visit types, priorities (Low/Normal/High/Urgent) and statuses Draft -> Scheduled -> Confirmed -> In Progress ->
+  Completed, plus Cancelled (reason) and Rescheduled (the old visit stays, a new one is booked). Helpers in `lib/om/visits.ts`;
+  times are SAST (+02:00).
+- Double-booking: a technician already on an active visit that overlaps is reported, and booking needs a written reason
+  (`conflict_reason`), as in Tagex. Actions in `app/app/(shell)/schedule/visit-actions.ts`, form `components/VisitForm.tsx`.
+- Schedule: month / week / day calendar with a technician filter. Job cards list `/app/schedule/jobs`, job card page
+  `/app/schedule/jobs/[id]`, printable form `/print/jobcard/[id]` (visits, technicians, work done, signatures).
+- Record scope: an access level's `site_visits` scope "Assigned Only" (and plain field role) sees only visits they are on
+  (`visit_visible` in RLS).
+- 0018 moves every job with a `scheduled_date` to one visit (start time or 08:00, two hours). `jobs.scheduled_date`,
+  `start_time` and `crew` are no longer edited; costing still reads `scheduled_date` for sorting.
+
 ## Not built yet (next, in this order)
-1. BOM phase 4 (above): costing and the finance reports.
-2. Then the O&M chain: scheduler, tickets, job cards and their reports (`C:\Projects\om-jc-logistics`).
+1. O&M phase 2: tickets (fault reports that become job cards).
+2. O&M phase 3: site information (equipment, documents per site).
+3. O&M phase 4: O&M dashboard and reports.
+4. Billing (Paystack).
 
 ## Verified on the live site (30 Nov 2026)
 The SR -> PS -> DN chain was clicked through end to end on synxcro.vercel.app (SR-2026-50001, PS-2026-50001, DN-20261130-501 are
