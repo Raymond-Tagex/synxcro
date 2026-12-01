@@ -88,6 +88,17 @@ Follows Tagex `bom.js` signOffStep / approvalStep. Every step is the database fu
   Awaiting Approval, Approved or Cancelled.
 - Printed sheet fills Prepared by / Quantities signed off by / Approved by from the stamps.
 
+## Supplier quote upload, cheapest by default, price comparison (migration `0013_bom_choice.sql`)
+- Each quote form (add and edit) has "Download quote template" (`/api/bom/quote-template?bom=&quote=`: the lines to buy,
+  with that quote's prices so far) and "Upload the supplier's quote" (`components/QuoteUpload.tsx`: .xlsx or .csv, the
+  template or the supplier's own sheet; heading row found in the first 15 rows; rows matched by Line, then Stock Code,
+  then Description; prices read by `parseMoney` ("R 1 234,50", "1,234.50"...)). It fills the form; Save quote saves.
+- Cheapest by default: after a quote is saved or withdrawn, every line to buy NOT chosen by hand takes its lowest standing
+  price (`autoChoose` in bom/actions.ts). A choice made by hand sets `bom_lines.choice_manual` and stays; "Choose the
+  lowest price on every line" resets every line to cheapest.
+- Price comparison on the BOM page: one row per item to buy, one column per supplier with a standing quote: unit price,
+  line total, lead time, Lowest / Chosen; a radio per cell chooses the supplier; per-supplier totals underneath.
+
 ## BOM phase 3: purchase orders, ordering, receiving (migration `0012_bom_ordering.sql`)
 Follows Tagex `bom.js` orderStep / receiveStep and the ordering view in `mod-tagexbom.js`.
 - Purchase orders are worked out, not stored: one per supplier per BOM (lines grouped by the quote their chosen price is on),

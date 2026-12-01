@@ -190,7 +190,10 @@ export async function saveBomLines(formData: FormData) {
     if (formData.has(`choice_${l.id}`)) {
       const choice = str(formData, `choice_${l.id}`) || null;
       if (choice && valid.get(choice) !== l.id) back(path, `Line ${l.line_no}: that price is not a quote for this line. Reload the BOM and try again.`);
-      if (choice !== (l.chosen_quote_line_id ?? null)) patch.chosen_quote_line_id = choice;
+      if (choice !== (l.chosen_quote_line_id ?? null)) {
+        patch.chosen_quote_line_id = choice;
+        patch.choice_manual = true; // chosen by hand: a later quote does not move it
+      }
     }
     if (Object.keys(patch).length) {
       const { error } = await ctx.supabase.from("bom_lines").update(patch).eq("id", l.id).eq("company_id", ctx.companyId);
@@ -345,8 +348,9 @@ export async function addQuote(formData: FormData) {
   if (lineError) back(path, `The quote was saved but its prices were not: ${lineError.message}`);
   const who = actorName(ctx);
   await ctx.supabase.from("boms").update({ log: appendNote(bom.log, `${stamp()} · ${who}: quote from ${(supplier as any).name}, ${prices.length} line${prices.length === 1 ? "" : "s"} priced.`) }).eq("id", id).eq("company_id", ctx.companyId);
+  const auto = await cheapestByDefault(ctx, id);
   refresh(id);
-  back(path, `Quote from ${(supplier as any).name} saved with ${prices.length} price${prices.length === 1 ? "" : "s"}. Choose the prices to buy at below.`);
+  back(path, `Quote from ${(supplier as any).name} saved with ${prices.length} price${prices.length === 1 ? "" : "s"}.${cheapestNote(auto)}`);
 }
 
 /** Correct a quote's details and prices. A price left blank on a line already priced is kept (nothing is deleted). */
@@ -377,8 +381,9 @@ export async function updateQuote(formData: FormData) {
     .eq("id", quoteId)
     .eq("company_id", ctx.companyId);
   if (error) back(path, error.message);
+  const auto = await cheapestByDefault(ctx, id);
   refresh(id);
-  back(path, `Quote from ${(quote as any).supplier_name} saved.`);
+  back(path, `Quote from ${(quote as any).supplier_name} saved.${cheapestNote(auto)}`);
 }
 
 /** Withdrawn with a reason: its prices stop counting, and any line bought at one of them has no choice again. */
@@ -397,23 +402,27 @@ export async function withdrawQuote(formData: FormData) {
   const { data: qls } = await ctx.supabase.from("quote_lines").select("id").eq("quote_id", quoteId);
   const ids = new Set(((qls ?? []) as any[]).map((q) => q.id));
   const unchosen = lines.filter((l) => l.chosen_quote_line_id && ids.has(l.chosen_quote_line_id));
-  for (const l of unchosen) await ctx.supabase.from("bom_lines").update({ chosen_quote_line_id: null }).eq("id", l.id).eq("company_id", ctx.companyId);
+  // Lines bought at its prices lose their choice and fall back to the cheapest of the quotes still standing.
+  for (const l of unchosen) await ctx.supabase.from("bom_lines").update({ chosen_quote_line_id: null, choice_manual: false }).eq("id", l.id).eq("company_id", ctx.companyId);
   const { error } = await ctx.supabase.from("supplier_quotes").update({ status: "Withdrawn", withdrawn_reason: why }).eq("id", quoteId).eq("company_id", ctx.companyId);
   if (error) back(path, error.message);
   const who = actorName(ctx);
   await ctx.supabase.from("boms").update({ log: appendNote(bom.log, `${stamp()} · ${who}: quote from ${(quote as any).supplier_name} withdrawn (${why}).`) }).eq("id", id).eq("company_id", ctx.companyId);
+  const auto = await cheapestByDefault(ctx, id);
   refresh(id);
-  back(path, `Quote from ${(quote as any).supplier_name} withdrawn${unchosen.length ? `; ${unchosen.length} line${unchosen.length === 1 ? " needs" : "s need"} a new choice` : ""}.`);
+  back(path, `Quote from ${(quote as any).supplier_name} withdrawn.${cheapestNote(auto)}`);
 }
 
-/** Every line to buy takes its lowest standing price (the shorter lead time on a tie). Lines without a price are left. */
-export async function chooseLowest(formData: FormData) {
-  const ctx = await getContext();
-  const id = str(formData, "id");
-  const path = `/app/bom/${id}`;
-  if (!ctx.can("bom_lines", "edit")) back(path, "Your role can't edit BOM lines.");
-  const { bom, lines } = await loadBom(ctx, id);
-  mustBeOpen(bom, path);
+/**
+ * The cheapest standing price for every line to buy (the shorter lead time on a tie).
+ * everyLine = false (after a quote is saved or withdrawn): only lines NOT chosen by hand, so a hand-picked supplier stays.
+ * everyLine = true ("Choose the lowest price on every line"): every line, and none counts as hand-picked any more.
+ * Returns how many lines changed.
+ */
+async function autoChoose(ctx: Context, bomId: string, everyLine: boolean) {
+  const { data: lineRows } = await ctx.supabase.from("bom_lines").select("*").eq("bom_id", bomId);
+  const lines = (lineRows ?? []) as any[];
+  if (!lines.length) return 0;
   const { data: qls } = await ctx.supabase
     .from("quote_lines")
     .select("id, bom_line_id, unit_price, lead_time_days, supplier_quotes!inner(status, bom_id)")
@@ -421,7 +430,7 @@ export async function chooseLowest(formData: FormData) {
   const best = new Map<string, any>();
   for (const ql of (qls ?? []) as any[]) {
     const qt = Array.isArray(ql.supplier_quotes) ? ql.supplier_quotes[0] : ql.supplier_quotes;
-    if (!qt || qt.status !== "Received" || qt.bom_id !== id) continue;
+    if (!qt || qt.status !== "Received" || qt.bom_id !== bomId) continue;
     const cur = best.get(ql.bom_line_id);
     const better = !cur || Number(ql.unit_price) < Number(cur.unit_price) || (Number(ql.unit_price) === Number(cur.unit_price) && (ql.lead_time_days ?? 9999) < (cur.lead_time_days ?? 9999));
     if (better) best.set(ql.bom_line_id, ql);
@@ -429,15 +438,46 @@ export async function chooseLowest(formData: FormData) {
   let n = 0;
   for (const l of lines) {
     if (toOrder(l) <= 0) continue;
+    if (!everyLine && l.choice_manual) continue;
     const b = best.get(l.id);
-    if (!b || b.id === l.chosen_quote_line_id) continue;
-    const { error } = await ctx.supabase.from("bom_lines").update({ chosen_quote_line_id: b.id }).eq("id", l.id).eq("company_id", ctx.companyId);
-    if (error) back(path, error.message);
-    n++;
+    const patch: Record<string, unknown> = {};
+    if (b && b.id !== l.chosen_quote_line_id) patch.chosen_quote_line_id = b.id;
+    if (everyLine && l.choice_manual) patch.choice_manual = false;
+    if (!Object.keys(patch).length) continue;
+    const { error } = await ctx.supabase.from("bom_lines").update(patch).eq("id", l.id).eq("company_id", ctx.companyId);
+    if (error) throw new Error(`Line ${l.line_no}: ${error.message}`);
+    if (patch.chosen_quote_line_id) n++;
+  }
+  return n;
+}
+
+/** Every line to buy takes its lowest standing price, hand-picked ones included. */
+export async function chooseLowest(formData: FormData) {
+  const ctx = await getContext();
+  const id = str(formData, "id");
+  const path = `/app/bom/${id}`;
+  if (!ctx.can("bom_lines", "edit")) back(path, "Your role can't edit BOM lines.");
+  const { bom } = await loadBom(ctx, id);
+  mustBeOpen(bom, path);
+  let n = 0;
+  try {
+    n = await autoChoose(ctx, id, true);
+  } catch (e: any) {
+    back(path, e.message);
   }
   refresh(id);
   back(path, n ? `Lowest price chosen on ${n} line${n === 1 ? "" : "s"}.` : "Every line to buy already has its lowest price, or has no price yet.");
 }
+
+/** After a quote changes: the lines not chosen by hand move to their cheapest price. Never stops the quote being saved. */
+async function cheapestByDefault(ctx: Context, bomId: string) {
+  try {
+    return await autoChoose(ctx, bomId, false);
+  } catch {
+    return 0;
+  }
+}
+const cheapestNote = (n: number) => (n ? ` The cheapest price was chosen on ${n} line${n === 1 ? "" : "s"} not picked by hand.` : "");
 
 // ── Ordering and receiving (phase 3) ──────────────────────────────────────
 // Each is the database's own step (bom_order, bom_unorder, bom_receive): it checks who may and stamps who and when.

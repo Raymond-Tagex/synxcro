@@ -121,3 +121,31 @@ export function poNumber(bomNumber: string, supplier: { code?: string | null; na
   const code = (supplier.code || (supplier.name ?? "").replace(/[^A-Za-z]/g, "").slice(0, 3) || "SUP").toUpperCase();
   return `PO-${bomNumber.replace(/^BOM-/, "")}-${code}`;
 }
+
+// ── Supplier quote upload ──────────────────────────────────────────────────
+/** The quote template: the BOM's lines to buy; the supplier fills Unit price, Lead time and Note. */
+export const QUOTE_TEMPLATE_HEADINGS = ["Line", "Stock Code", "Description", "Unit", "Qty", "Unit price ex VAT (R)", "Lead time (days)", "Note"] as const;
+export const QUOTE_TEMPLATE_INPUT_COLUMNS = [5, 6, 7];
+
+/** Headings accepted on upload, so a supplier's own quote sheet also works. */
+export const QUOTE_UPLOAD_HEADINGS = {
+  line: ["line", "line no", "#", "no", "item no"],
+  code: ["stock code", "code", "item code", "product code", "part no", "part number", "sku", "palladium stock code", "our code"],
+  description: ["description", "item description", "product name", "product", "item", "name"],
+  price: ["unit price ex vat (r)", "unit price ex vat", "unit price", "price", "price ex vat", "unit cost", "rate", "price each", "excl price", "nett price"],
+  lead: ["lead time (days)", "lead time", "lead days", "delivery (days)", "days"],
+  note: ["note", "notes", "comment", "comments", "remarks"],
+} as const;
+
+/**
+ * A price as people type it: "R 1 234,50", "1,234.50", "1234.5", "95". Returns null when the cell is empty, NaN when it
+ * is not a price. A comma is the decimal mark unless a dot also appears (then commas are thousands).
+ */
+export function parseMoney(raw: unknown): number | null {
+  let t = String(raw ?? "").trim();
+  if (!t) return null;
+  t = t.replace(/^r\s*/i, "").replace(/[\s ']/g, "");
+  if (t.includes(",") && t.includes(".")) t = t.replace(/,/g, "");
+  else if (t.includes(",")) t = t.replace(",", ".");
+  return /^-?\d*\.?\d+$/.test(t) ? Number(t) : NaN;
+}

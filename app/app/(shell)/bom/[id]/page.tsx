@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DocStatus } from "@/components/DocStatus";
+import { QuoteUpload } from "@/components/QuoteUpload";
 import { SubmitButton } from "@/components/SubmitButton";
 import { getContext } from "@/lib/company";
 import { BOM_CATEGORIES, BOM_OPEN, RECEIVE_ISSUES, UNCATEGORISED } from "@/lib/warehouse/bom";
@@ -42,6 +43,7 @@ export default async function BomPage({ params, searchParams }: { params: Promis
     ? await ctx.supabase.from("suppliers").select("id, name").eq("company_id", ctx.companyId).eq("active", true).order("name")
     : { data: [] as any[] };
   const suppliers = ((supplierRows ?? []) as any[]).filter((s) => !quotedSuppliers.has(s.id));
+  const uploadLines = toBuy.map((l) => ({ id: l.id, line_no: l.line_no, code: l.code ?? null, description: l.description }));
   const priceOn = (quoteId: string, lineId: string) => quoteLines.find((ql) => ql.quote_id === quoteId && ql.bom_line_id === lineId);
 
   // Lines grouped by category, in sheet order.
@@ -398,16 +400,11 @@ export default async function BomPage({ params, searchParams }: { params: Promis
                           <span className="small muted">Nothing to buy</span>
                         ) : l.prices.length === 0 ? (
                           <span className="small muted">No price yet</span>
-                        ) : canEditLines ? (
-                          <select name={`choice_${l.id}`} defaultValue={l.chosen?.ql.id ?? ""} aria-label={`Buy from, line ${l.line_no}`}>
-                            <option value="">Not chosen</option>
-                            {(l.prices as QuoteLineView[]).map((p) => {
-                              const qt = quotes.find((x) => x.id === p.quote_id);
-                              return <option key={p.id} value={p.id}>{qt?.supplier_name} · {rand(p.unit_price)}{p.lead_time_days !== null ? ` · ${p.lead_time_days}d` : ""}</option>;
-                            })}
-                          </select>
                         ) : l.chosen ? (
-                          <span>{l.chosen.quote.supplier_name} · {rand(l.chosen.ql.unit_price)}</span>
+                          <span>
+                            {l.chosen.quote.supplier_name} · {rand(l.chosen.ql.unit_price)}
+                            <div className="small muted">{l.choice_manual ? "Chosen by hand" : l.prices[0]?.id === l.chosen.ql.id ? "Cheapest" : "Chosen"}</div>
+                          </span>
                         ) : (
                           <span className="small muted">Not chosen</span>
                         )}
@@ -420,8 +417,94 @@ export default async function BomPage({ params, searchParams }: { params: Promis
             </tbody>
           </table>
         </div>
-        {canEditLines && <div><SubmitButton pendingText="Saving…">Save lines and choices</SubmitButton></div>}
+        {canEditLines && <div><SubmitButton pendingText="Saving…">Save lines</SubmitButton></div>}
       </form>
+
+      {standingQuotes.length > 0 && toBuy.length > 0 && (
+        <section className="stack">
+          <h2>Price comparison</h2>
+          <p className="small muted" style={{ margin: 0 }}>
+            Each item's price from each supplier, per unit ex VAT, with the line total below it. The cheapest is chosen by default;
+            choose another supplier for an item and it stays chosen until you change it.
+          </p>
+          <form action={saveBomLines} className="stack">
+            <input type="hidden" name="id" value={bom.id} />
+            <div className="tablewrap">
+              <table className="list">
+                <thead>
+                  <tr>
+                    <th>#</th><th>Item</th><th className="num">To buy</th>
+                    {standingQuotes.map((q) => <th key={q.id} className="num">{q.supplier_name}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {toBuy.map((l) => {
+                    const cheapest = l.prices.length ? Math.min(...(l.prices as QuoteLineView[]).map((p) => p.unit_price)) : null;
+                    return (
+                      <tr key={l.id}>
+                        <td>{l.line_no}</td>
+                        <td style={{ minWidth: 200 }}>
+                          {l.code ? <strong>{l.code} </strong> : null}{l.description}
+                          <div className="small muted">{l.category}{l.choice_manual ? " · chosen by hand" : ""}</div>
+                        </td>
+                        <td className="num">{qty(l.toOrder)} {l.unit ?? ""}</td>
+                        {standingQuotes.map((q) => {
+                          const p = (l.prices as QuoteLineView[]).find((x) => x.quote_id === q.id);
+                          if (!p) return <td key={q.id} className="num muted small">No price</td>;
+                          const isChosen = l.chosen?.ql.id === p.id;
+                          const isCheapest = p.unit_price === cheapest;
+                          return (
+                            <td key={q.id} className="num" style={isChosen ? { background: "var(--surface-sunk)", boxShadow: "inset 0 0 0 2px var(--volt)" } : undefined}>
+                              <label style={{ display: "flex", gap: 8, justifyContent: "flex-end", alignItems: "center", cursor: canEditLines ? "pointer" : "default" }}>
+                                <span>
+                                  <strong>{rand(p.unit_price)}</strong>
+                                  <div className="small muted">{rand(Math.round(l.toOrder * p.unit_price * 100) / 100)}{p.lead_time_days !== null ? ` · ${p.lead_time_days}d` : ""}</div>
+                                  <div className="small">{[isCheapest ? "Lowest" : "", isChosen ? "Chosen" : ""].filter(Boolean).join(" · ")}</div>
+                                </span>
+                                {canEditLines && (
+                                  <input
+                                    type="radio"
+                                    name={`choice_${l.id}`}
+                                    value={p.id}
+                                    defaultChecked={isChosen}
+                                    aria-label={`Buy line ${l.line_no} from ${q.supplier_name} at ${rand(p.unit_price)}`}
+                                    style={{ width: 22, height: 22, flex: "none" }}
+                                  />
+                                )}
+                              </label>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={3}><strong>Total ex VAT</strong> <span className="small muted">for the lines each supplier priced</span></td>
+                    {standingQuotes.map((q) => {
+                      const mine = toBuy.map((l) => ({ l, p: (l.prices as QuoteLineView[]).find((x) => x.quote_id === q.id) })).filter((x) => x.p);
+                      const total = Math.round(mine.reduce((t, x) => t + x.l.toOrder * x.p!.unit_price, 0) * 100) / 100;
+                      return (
+                        <td key={q.id} className="num">
+                          <strong>{rand(total)}</strong>
+                          <div className="small muted">{mine.length} of {toBuy.length} priced</div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            {canEditLines && (
+              <div className="row">
+                <SubmitButton pendingText="Saving…">Save chosen suppliers</SubmitButton>
+                <span className="small muted">Chosen total: {rand(totals.toBuyExVat)} ex VAT{totals.linesUnpriced ? ` · ${totals.linesUnpriced} line${totals.linesUnpriced === 1 ? "" : "s"} without a chosen price` : ""}</span>
+              </div>
+            )}
+          </form>
+        </section>
+      )}
 
       <section className="stack">
         <h2>Supplier quotes</h2>
@@ -447,6 +530,7 @@ export default async function BomPage({ params, searchParams }: { params: Promis
                       <label className="field"><span>Quote date</span><input type="date" name="quote_date" defaultValue={qt.quote_date ?? ""} /></label>
                       <label className="field"><span>Valid until</span><input type="date" name="valid_until" defaultValue={qt.valid_until ?? ""} /></label>
                     </div>
+                    <QuoteUpload lines={uploadLines} templateHref={`/api/bom/quote-template?bom=${bom.id}&quote=${qt.id}`} />
                     {priceTable(qt.id)}
                     <label className="field"><span>Notes</span><input name="notes" defaultValue={qt.notes ?? ""} /></label>
                     <p className="small muted" style={{ margin: 0 }}>A price left blank on a line already priced is kept.</p>
@@ -487,6 +571,7 @@ export default async function BomPage({ params, searchParams }: { params: Promis
                   <label className="field"><span>Valid until</span><input type="date" name="valid_until" /></label>
                 </div>
                 <p className="small muted" style={{ margin: 0 }}>Prices per unit, in rand, ex VAT. Leave a line blank if the supplier didn't quote it.</p>
+                <QuoteUpload lines={uploadLines} templateHref={`/api/bom/quote-template?bom=${bom.id}`} />
                 {priceTable(null)}
                 <label className="field"><span>Notes</span><input name="notes" /></label>
                 <div><SubmitButton pendingText="Saving…">Save quote</SubmitButton></div>
