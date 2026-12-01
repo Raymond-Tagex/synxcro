@@ -74,11 +74,22 @@ Follows Tagex `api/_lib/bom.js` (phases 2-3 there). Rules and sums in `lib/wareh
 - Totals: warehouse value, to buy ex VAT, VAT (rate per BOM, 15% default), incl VAT, per supplier.
   Printable sheet (`/print/bom/[id]`, `?qty=1` quantities only). Build BOM button on a counted stock request.
 - Access-level keys: tagex_bom, tagex_bom_lines, supplier_quotes, quote_lines, suppliers (same as Tagex).
-- Next phases: 2 quantity sign-off + two-person price approval; 3 POs per supplier, ordering, receiving;
-  4 costing per job card and the finance reports.
+- Next phases: 3 POs per supplier, ordering, receiving; 4 costing per job card and the finance reports.
+
+## BOM phase 2: sign-off and approval (migration `0011_bom_approval.sql`)
+Follows Tagex `bom.js` signOffStep / approvalStep. Every step is the database function `public.bom_step(bom, action, reason)`
+(actions: signoff, back_to_draft, submit, approve, reject), called by `bomStep` in `app/app/(shell)/bom/actions.ts`.
+- Draft -> Quoting = Management's QUANTITY SIGN-OFF: access level with BOMs "approve"; every line categorised and counted.
+- Quoting -> Awaiting Approval = SUBMIT (BOMs edit): refused while a line to buy has no chosen price.
+- APPROVE / REJECT (BOMs approve) by someone who did NOT submit it, Admin included; reject needs a reason and goes back to Quoting.
+- Who and when come from the signed-in user (auth.users email, membership name); `approval_log` is append-only.
+- Triggers: `boms_guard` refuses any other status change (except Draft/Quoting -> Cancelled), stamp or log write;
+  `boms_insert_guard` makes a new BOM a Draft with no stamps; `bom_children_guard` locks lines and quotes once
+  Awaiting Approval, Approved or Cancelled.
+- Printed sheet fills Prepared by / Quantities signed off by / Approved by from the stamps.
 
 ## Not built yet (next, in this order)
-1. BOM phases 2-4 (above).
+1. BOM phases 3-4 (above).
 2. Then the O&M chain: scheduler, tickets, job cards and their reports (`C:\Projects\om-jc-logistics`).
 
 ## Verified on the live site (30 Nov 2026)

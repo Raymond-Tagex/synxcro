@@ -6,7 +6,7 @@ import { getContext } from "@/lib/company";
 import { BOM_CATEGORIES, BOM_OPEN, UNCATEGORISED } from "@/lib/warehouse/bom";
 import { loadBomView, type QuoteLineView } from "@/lib/warehouse/bom-data";
 import { rand } from "@/lib/warehouse/returns";
-import { addBomLine, addQuote, cancelBom, chooseLowest, saveBomHeader, saveBomLines, setBomStatus, updateQuote, withdrawQuote } from "../actions";
+import { addBomLine, addQuote, bomStep, cancelBom, chooseLowest, saveBomHeader, saveBomLines, updateQuote, withdrawQuote } from "../actions";
 
 export const metadata = { title: "BOM" };
 
@@ -24,6 +24,8 @@ export default async function BomPage({ params, searchParams }: { params: Promis
 
   const open = BOM_OPEN.includes(bom.status);
   const canEditBom = open && ctx.can("boms", "edit");
+  const canApprove = ctx.can("boms", "approve");
+  const mine = (bom.submitted_by_email ?? "").toLowerCase() === ctx.email.toLowerCase();
   const canEditLines = open && ctx.can("bom_lines", "edit");
   const canAddLine = open && ctx.can("bom_lines", "create");
   const canQuote = open && ctx.can("quotes", "create") && ctx.can("quote_lines", "create");
@@ -116,30 +118,90 @@ export default async function BomPage({ params, searchParams }: { params: Promis
         </p>
       )}
 
-      {canEditBom && (
-        <div className="row">
-          {bom.status === "Draft" && (
-            <form action={setBomStatus}>
-              <input type="hidden" name="id" value={bom.id} />
-              <input type="hidden" name="to" value="Quoting" />
-              <SubmitButton className="btn primary" pendingText="Sending…">Send out for quotes</SubmitButton>
-            </form>
-          )}
-          {bom.status === "Quoting" && (
-            <form action={setBomStatus}>
-              <input type="hidden" name="id" value={bom.id} />
-              <input type="hidden" name="to" value="Draft" />
-              <SubmitButton className="btn ghost" pendingText="Saving…">Back to Draft</SubmitButton>
-            </form>
-          )}
-          {canEditLines && standingQuotes.length > 0 && (
-            <form action={chooseLowest}>
-              <input type="hidden" name="id" value={bom.id} />
-              <SubmitButton className="btn ghost" pendingText="Choosing…">Choose the lowest price on every line</SubmitButton>
-            </form>
-          )}
+      {/* ── Where it is in sign-off and approval, and the next step for this person ── */}
+      <section className="card stack" style={{ gap: 10 }}>
+        <div className="grid cols-3 small">
+          <div>
+            <span className="label">Quantities signed off</span>
+            <div>{bom.qty_signed_off_at ? `${bom.qty_signed_off_by_name ?? bom.qty_signed_off_by_email} · ${when(bom.qty_signed_off_at)}` : "Not yet"}</div>
+          </div>
+          <div>
+            <span className="label">Submitted for approval</span>
+            <div>{bom.submitted_at && (bom.status === "Awaiting Approval" || bom.status === "Approved") ? `${bom.submitted_by_name ?? bom.submitted_by_email} · ${when(bom.submitted_at)}` : "Not yet"}</div>
+          </div>
+          <div>
+            <span className="label">Approved</span>
+            <div>{bom.approved_at ? `${bom.approved_by_name ?? bom.approved_by_email} · ${when(bom.approved_at)}` : "Not yet"}</div>
+          </div>
         </div>
-      )}
+        {bom.status === "Quoting" && bom.rejected_at && bom.rejection_reason && (!bom.submitted_at || bom.rejected_at > bom.submitted_at) && (
+          <p className="notice" style={{ margin: 0 }}>
+            Rejected by {bom.rejected_by_name ?? bom.rejected_by_email} · {when(bom.rejected_at)}: {bom.rejection_reason}. Put it right and submit it again.
+          </p>
+        )}
+
+        {bom.status === "Draft" &&
+          (canApprove ? (
+            <form action={bomStep} className="row">
+              <input type="hidden" name="id" value={bom.id} />
+              <input type="hidden" name="action" value="signoff" />
+              <SubmitButton className="btn primary" pendingText="Signing off…">Sign off quantities and open for quotes</SubmitButton>
+              <span className="small muted">Management checks what is to be bought before quotes are asked for.</span>
+            </form>
+          ) : (
+            <p className="small muted" style={{ margin: 0 }}>Next: Management (an access level that may approve BOMs) signs off the quantities, then it goes out for quotes.</p>
+          ))}
+
+        {bom.status === "Quoting" && (
+          <div className="row">
+            {canEditBom && (
+              <form action={bomStep}>
+                <input type="hidden" name="id" value={bom.id} />
+                <input type="hidden" name="action" value="submit" />
+                <SubmitButton className="btn primary" pendingText="Submitting…">Submit for approval</SubmitButton>
+              </form>
+            )}
+            {canEditLines && standingQuotes.length > 0 && (
+              <form action={chooseLowest}>
+                <input type="hidden" name="id" value={bom.id} />
+                <SubmitButton className="btn ghost" pendingText="Choosing…">Choose the lowest price on every line</SubmitButton>
+              </form>
+            )}
+            {canEditBom && (
+              <form action={bomStep}>
+                <input type="hidden" name="id" value={bom.id} />
+                <input type="hidden" name="action" value="back_to_draft" />
+                <SubmitButton className="btn ghost" pendingText="Saving…">Back to Draft</SubmitButton>
+              </form>
+            )}
+            {totals.linesUnpriced > 0 && <span className="small muted">Choose a price on every line to buy ({totals.linesUnpriced} without one) before submitting.</span>}
+          </div>
+        )}
+
+        {bom.status === "Awaiting Approval" &&
+          (!canApprove ? (
+            <p className="small muted" style={{ margin: 0 }}>Waiting for Management to approve or reject it.</p>
+          ) : mine ? (
+            <p className="small muted" style={{ margin: 0 }}>You submitted {bom.number}, so somebody else approves or rejects it.</p>
+          ) : (
+            <div className="grid cols-2">
+              <form action={bomStep} className="stack" style={{ gap: 8 }}>
+                <input type="hidden" name="id" value={bom.id} />
+                <input type="hidden" name="action" value="approve" />
+                <label className="field"><span>Note (optional)</span><input name="reason" /></label>
+                <div><SubmitButton className="btn primary" pendingText="Approving…">Approve {rand(totals.toBuyInclVat)} incl VAT</SubmitButton></div>
+              </form>
+              <form action={bomStep} className="stack" style={{ gap: 8 }}>
+                <input type="hidden" name="id" value={bom.id} />
+                <input type="hidden" name="action" value="reject" />
+                <label className="field"><span>Why is it rejected? (the buyer sees this)</span><input name="reason" required minLength={6} /></label>
+                <div><SubmitButton className="btn ghost" pendingText="Rejecting…">Reject, back to Quoting</SubmitButton></div>
+              </form>
+            </div>
+          ))}
+
+        {bom.status === "Approved" && <p className="small" style={{ margin: 0 }}><strong>Approved.</strong> Its lines, prices and quotes are locked. Purchase orders come in phase 3.</p>}
+      </section>
 
       <form action={saveBomLines} className="stack">
         <input type="hidden" name="id" value={bom.id} />
@@ -342,6 +404,12 @@ export default async function BomPage({ params, searchParams }: { params: Promis
         <h2>BOM log</h2>
         <p className="small muted" style={{ margin: 0 }}>Built by {bom.created_by_name ?? bom.created_by_email} · {when(bom.created_at)}</p>
         {bom.log && <p className="small" style={{ whiteSpace: "pre-line", margin: 0 }}>{bom.log}</p>}
+        {bom.approval_log && (
+          <>
+            <span className="label" style={{ marginTop: 6 }}>Sign-off and approval</span>
+            <p className="small" style={{ whiteSpace: "pre-line", margin: 0 }}>{bom.approval_log}</p>
+          </>
+        )}
       </section>
 
       {canEditBom && (

@@ -243,29 +243,32 @@ export async function addBomLine(formData: FormData) {
   back(path, "Line added.");
 }
 
-/** Draft <-> Quoting. Approval is phase 2. */
-export async function setBomStatus(formData: FormData) {
+const STEP_DONE: Record<string, (n: string) => string> = {
+  signoff: (n) => `Quantities on ${n} signed off. It is open for quotes: add each supplier's quote below.`,
+  back_to_draft: (n) => `${n} is back in Draft. Its quantities are signed off again before quotes.`,
+  submit: (n) => `${n} is submitted for approval. Someone other than you approves or rejects it.`,
+  approve: (n) => `${n} is approved.`,
+  reject: (n) => `${n} is rejected and back in Quoting.`,
+};
+
+/**
+ * Sign-off and approval (phase 2): Draft -> Quoting (Management signs off the quantities), Quoting -> Draft,
+ * Quoting -> Awaiting Approval (submit), and approve or reject by someone who did not submit it.
+ * Every step is the database's own (public.bom_step): it checks the rules and stamps who and when from the
+ * signed-in user, so none of it can be set from the browser.
+ */
+export async function bomStep(formData: FormData) {
   const ctx = await getContext();
   const id = str(formData, "id");
   const path = `/app/bom/${id}`;
-  if (!ctx.can("boms", "edit")) back(path, "Your role can't change BOMs.");
-  const { bom, lines } = await loadBom(ctx, id);
-  const to = str(formData, "to");
-  const allowed = (bom.status === "Draft" && to === "Quoting") || (bom.status === "Quoting" && to === "Draft");
-  if (!allowed) back(path, `${bom.number} can't go from ${bom.status} to ${to}.`);
-  if (to === "Quoting") {
-    const noCategory = lines.filter((l) => !l.category).map((l) => l.line_no);
-    if (noCategory.length) back(path, `Give every line a category before it goes out for quotes. Without one: line${noCategory.length > 1 ? "s" : ""} ${noCategory.join(", ")}.`);
-  }
-  const who = actorName(ctx);
-  const { error } = await ctx.supabase
-    .from("boms")
-    .update({ status: to, log: appendNote(bom.log, `${stamp()} · ${who}: ${bom.status} -> ${to}.`) })
-    .eq("id", id)
-    .eq("company_id", ctx.companyId);
+  const action = str(formData, "action");
+  if (!STEP_DONE[action]) back(path, "Unknown step.");
+  const { bom } = await loadBom(ctx, id);
+  const { error } = await ctx.supabase.rpc("bom_step", { p_bom: id, p_action: action, p_reason: str(formData, "reason") || null });
   if (error) back(path, error.message);
+  await audit({ email: ctx.email, companyId: ctx.companyId, action: `${bom.number}: ${action.replace(/_/g, " ")}`, result: "Allowed", reason: str(formData, "reason") || undefined });
   refresh(id);
-  back(path, to === "Quoting" ? `${bom.number} is out for quotes. Add each supplier's quote below.` : `${bom.number} is back in Draft.`);
+  back(path, STEP_DONE[action](bom.number));
 }
 
 /** Cancelled with a reason, while open. Never deleted; the request may then have a new BOM. */

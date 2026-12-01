@@ -111,10 +111,21 @@ export default async function BomSheet({ params, searchParams }: { params: Promi
         {prices && totals.linesUnpriced > 0 && <p className="small"><strong>{totals.linesUnpriced} line{totals.linesUnpriced === 1 ? "" : "s"} to buy without a chosen price</strong> are not in the totals.</p>}
 
         <div className="sig3">
-          {["Prepared by", "Checked by", "Approved by"].map((r) => (
+          {[
+            { r: "Prepared by", who: bom.created_by_name ?? bom.created_by_email, at: bom.created_at },
+            { r: "Quantities signed off by", who: bom.qty_signed_off_by_name ?? bom.qty_signed_off_by_email, at: bom.qty_signed_off_at },
+            { r: "Approved by", who: bom.approved_by_name ?? bom.approved_by_email, at: bom.approved_at },
+          ].map(({ r, who, at }) => (
             <div key={r} className="sigbox stack" style={{ gap: 4, minHeight: 90 }}>
               <span className="label">{r}</span>
-              <span className="small muted">Name, signature and date</span>
+              {who && at ? (
+                <>
+                  <strong>{who}</strong>
+                  <span className="small muted">In SYNxCRO · {new Date(at).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", dateStyle: "medium", timeStyle: "short" })}</span>
+                </>
+              ) : (
+                <span className="small muted">Name, signature and date</span>
+              )}
             </div>
           ))}
         </div>
