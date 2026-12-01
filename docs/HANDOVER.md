@@ -49,10 +49,19 @@ Follows Tagex `api/_lib/stockreturn.js`. Rules in `lib/warehouse/returns.ts`, ac
   `lib/xlsx-write.ts` writes the workbook with node zlib.
 - The delivery note lists its returns and offers "Raise a return". Not yet: a printed return note, and job card / costing links.
 
+## Warehouse reports (`/app/reports`, no migration)
+- At a glance: the Tagex dashboard cards (picking slips outstanding / ready / short; deliveries today / outstanding /
+  awaiting signature) plus open returns, each linking to its list.
+- Stock sent to sites (Tagex stock allocation report, `mod-stock-manage.js`): picking slip and delivery note lines, a
+  slip that became a note counted once (as the note), cancelled left out; date range, kind, search; grouped by site,
+  job card, document, stock item, client or date, with sorts. Also Delivery variances and Serial numbers.
+- Export to Excel (`/api/reports/xlsx`): cover, grouped sheet, all lines. Logic in `lib/warehouse/reports.ts`;
+  `lib/xlsx-write.ts` now writes several sheets.
+- Not done: the Tagex BOM finance reports (`mod-reports.js`, CEO summary, cash flow...) need BOMs first; clients report.
+
 ## Not built yet (next, in this order)
-1. Warehouse reports (Tagex `mod-reports.js`, `mod-dashboard.js`, `bomreport.js`, `clientsreport.js`): today's issues, by job card, serialised equipment, unmatched items, variances.
-2. TAGEX BOM / purchase orders / receiving, costing.
-3. Then the O&M chain: scheduler, tickets, job cards and their reports (`C:\Projects\om-jc-logistics`).
+1. TAGEX BOM / purchase orders / receiving, costing.
+2. Then the O&M chain: scheduler, tickets, job cards and their reports (`C:\Projects\om-jc-logistics`).
 
 ## Verified on the live site (30 Nov 2026)
 The SR -> PS -> DN chain was clicked through end to end on synxcro.vercel.app (SR-2026-50001, PS-2026-50001, DN-20261130-501 are
