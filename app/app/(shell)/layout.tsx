@@ -42,7 +42,8 @@ export default async function ShellLayout({ children }: { children: React.ReactN
         ...mod("other-requests"),
       ],
     },
-    { label: "Finance", items: [...page(ctx.can("costing", "view"), "/app/costing", "Costing"), ...mod("expenses")] },
+    { label: "Finance", items: [...page(ctx.can("costing", "view"), "/app/costing", "Costing"),
+        ...page(ctx.can("costing", "view") && ctx.can("boms", "view"), "/app/costing/reports", "BOM reports"), ...mod("expenses")] },
     {
       label: null,
       items: [

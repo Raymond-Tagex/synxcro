@@ -28,7 +28,10 @@ export default async function CostingPage({ searchParams }: { searchParams: Prom
           <h1>Costing</h1>
           <p className="muted">Budget, the client's quote and what each job card has cost, ex VAT. Materials come from the job's BOMs, less stock returned to the shelf.</p>
         </div>
-        <a className="btn ghost small" href={`/api/costing/xlsx?${query({})}`}>Export to Excel</a>
+        <div className="row">
+          {ctx.can("boms", "view") && <a className="btn ghost small" href="/app/costing/reports">BOM finance reports</a>}
+          <a className="btn ghost small" href={`/api/costing/xlsx?${query({})}`}>Export to Excel</a>
+        </div>
       </div>
       {message && <p className="notice">{message}</p>}
 

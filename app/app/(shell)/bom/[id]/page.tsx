@@ -369,10 +369,16 @@ export default async function BomPage({ params, searchParams }: { params: Promis
                         )}
                         <div className="small muted">{l.line_type === "Service" ? "Service" : handAdded ? "Added by hand" : "From the request"}</div>
                         {canEditLines ? (
-                          <input name={`note_${l.id}`} defaultValue={l.note ?? ""} placeholder="Note" style={{ marginTop: 4 }} aria-label={`Note, line ${l.line_no}`} />
-                        ) : l.note ? (
-                          <div className="small">{l.note}</div>
-                        ) : null}
+                          <div className="row" style={{ gap: 6, marginTop: 4, flexWrap: "nowrap" }}>
+                            <input name={`note_${l.id}`} defaultValue={l.note ?? ""} placeholder="Note" aria-label={`Note, line ${l.line_no}`} />
+                            <input type="date" name={`needed_${l.id}`} defaultValue={l.needed_by ?? ""} title="Needed by" aria-label={`Needed by, line ${l.line_no}`} style={{ width: 150, flex: "none" }} />
+                          </div>
+                        ) : (
+                          <>
+                            {l.note ? <div className="small">{l.note}</div> : null}
+                            {l.needed_by ? <div className="small muted">Needed by {l.needed_by}</div> : null}
+                          </>
+                        )}
                       </td>
                       <td>
                         {canEditLines ? (
@@ -598,6 +604,7 @@ export default async function BomPage({ params, searchParams }: { params: Promis
               <label className="field"><span>Description</span><input name="description" placeholder="Taken from the stock list if blank" /></label>
               <label className="field"><span>Quantity</span><input name="qty" inputMode="decimal" required /></label>
               <label className="field"><span>Unit</span><input name="unit" placeholder="e.g. Each, Day, Hour" /></label>
+              <label className="field"><span>Needed by</span><input type="date" name="needed_by" /></label>
             </div>
             <p className="small muted" style={{ margin: 0 }}>A line added here has no warehouse count, so all of it is to be bought. Labour, travel and professional services are services.</p>
             <div><SubmitButton pendingText="Adding…">Add line</SubmitButton></div>

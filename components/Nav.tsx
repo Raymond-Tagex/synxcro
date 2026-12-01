@@ -8,10 +8,13 @@ export type NavItem = { href: string; label: string; ready: boolean };
 /** A category in the menu. `label: null` is a plain list with no heading (Dashboard, and the account links). */
 export type NavGroup = { label: string | null; items: NavItem[] };
 
-const isActive = (href: string, path: string) => (href === "/app" ? path === "/app" : path.startsWith(href));
+const matches = (href: string, path: string) => (href === "/app" ? path === "/app" : path === href || path.startsWith(href + "/"));
 
 export function Nav({ groups }: { groups: NavGroup[] }) {
   const path = usePathname();
+  // The closest match only: on /app/costing/reports, "BOM reports" is lit, not "Costing" as well.
+  const best = groups.flatMap((g) => g.items).filter((i) => matches(i.href, path)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const isActive = (href: string, _path: string) => href === best;
   const current = groups.find((g) => g.label && g.items.some((i) => isActive(i.href, path)))?.label ?? null;
   // One category open at a time, as in the Tagex apps: the one holding the page you are on, until you open another.
   const [open, setOpen] = useState<string | null>(current);

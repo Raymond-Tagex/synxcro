@@ -123,8 +123,17 @@ Follows Tagex `api/_lib/projectcosting.js`. Sums in `lib/finance/costing-math.ts
 - Actual = materials (the job's BOMs, cancelled left out: stock at its cost + bought at the chosen price, less returns
   credited once Received/Closed) + other costs. Status: loss (> quote), over (> budget), watch (> 90% budget), unset, ok.
   A BOM belongs to a job through its stock request's job card.
-- Next, 4b: the BOM finance reports (CEO summary, cash flow by fortnight, supplier commitments, category breakdown;
-  Tagex `bomreport.js`).
+
+## BOM phase 4b: finance reports (migration `0017_bom_needed_by.sql`)
+Follows Tagex `api/_lib/bomreport.js`. Sums in `lib/finance/bom-report-math.ts` (tested on their own), reads in
+`lib/finance/bom-report.ts`, display `components/BomReportView.tsx` (screen and print the same), page
+`/app/costing/reports` (Finance -> BOM reports), print `/print/bom-report`, Excel `/api/bom-report/xlsx`.
+- One BOM or every BOM not cancelled; CEO summary (with the job cards' quote/budget/actual from costing), cash flow by
+  fortnight, supplier commitments (PO numbers, committed/ordered/received/outstanding/not ordered), category breakdown,
+  or all four. For people with project_costing (and BOMs view), as in Tagex.
+- Cash flow needs `bom_lines.needed_by` (0017): copied from the stock request's needed-by when a BOM is built, editable
+  per line while the BOM is open. Calendar fortnights from Monday 1 Jan 2024, the same on every BOM.
+- Not from Tagex: the DELV bucket (stock already issued against a BOM) and FN1-numbered fortnights per BOM.
 
 ## Not built yet (next, in this order)
 1. BOM phase 4 (above): costing and the finance reports.

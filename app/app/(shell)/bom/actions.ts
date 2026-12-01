@@ -102,6 +102,7 @@ export async function buildBom(formData: FormData) {
         qty_required: Number(l.qty_required),
         qty_warehouse: l.qty_found === null ? null : Number(l.qty_found),
         warehouse_unit_cost: item?.unit_cost === null || item?.unit_cost === undefined ? null : Number(item.unit_cost),
+        needed_by: r.required_by ?? null,
       };
     }),
   );
@@ -166,6 +167,11 @@ export async function saveBomLines(formData: FormData) {
         patch.category = next;
         patch.line_type = next && SERVICE_CATEGORIES.includes(next) ? "Service" : l.request_line_id || l.stock_item_id ? "Stock" : l.line_type;
       }
+    }
+    if (formData.has(`needed_${l.id}`)) {
+      const d = str(formData, `needed_${l.id}`);
+      if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) back(path, `Line ${l.line_no}: give the date it is needed as a date.`);
+      if ((d || null) !== (l.needed_by ?? null)) patch.needed_by = d || null;
     }
     if (formData.has(`note_${l.id}`)) {
       const note = str(formData, `note_${l.id}`) || null;
@@ -238,6 +244,7 @@ export async function addBomLine(formData: FormData) {
     qty_required: qty,
     qty_warehouse: null,
     warehouse_unit_cost: service || !item || item.unit_cost === null ? null : Number(item.unit_cost),
+    needed_by: /^\d{4}-\d{2}-\d{2}$/.test(str(formData, "needed_by")) ? str(formData, "needed_by") : lines.find((x) => x.needed_by)?.needed_by ?? null,
   });
   if (error) back(path, error.message);
   const who = actorName(ctx);
