@@ -179,3 +179,11 @@ button[aria-busy="true"] { cursor: progress; opacity: 0.85; display: inline-flex
 .timer { font-variant-numeric: tabular-nums; font-weight: 600; }
 @keyframes synx-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
+
+/* App-wide progress: a bar across the top and a "Loading…" label (components/ProgressBar.tsx). */
+.progressbar { position: fixed; top: 0; left: 0; height: 3px; background: var(--copper); box-shadow: 0 0 6px rgba(242, 113, 59, 0.6); z-index: 1000; transition: width 0.2s ease, opacity 0.3s ease; pointer-events: none; }
+.progresslabel { position: fixed; top: 10px; right: 12px; z-index: 1000; display: inline-flex; align-items: center; gap: 8px; background: var(--night); color: #EEF1EA; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; box-shadow: 0 2px 8px rgba(14, 22, 38, 0.25); pointer-events: none; }
+.skeleton { background: linear-gradient(90deg, var(--surface-sunk) 25%, var(--surface-raised) 50%, var(--surface-sunk) 75%); background-size: 200% 100%; border-radius: var(--radius-md); animation: synx-shimmer 1.2s ease-in-out infinite; }
+@keyframes synx-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } .progressbar { transition: none; } }
+@media print { .progressbar, .progresslabel { display: none !important; } }

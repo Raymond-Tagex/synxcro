@@ -33,7 +33,7 @@ export async function createJob(formData: FormData) {
     .single();
   if (error || !data) back("/app/schedule/jobs", error?.code === "23505" ? `Job card ${jcNumber} already exists.` : error?.message ?? "Could not add the job card.");
   revalidatePath("/app/schedule/jobs");
-  back(`/app/schedule/jobs/${data!.id}`, `Job card ${jcNumber} added. Book its first visit below.`);
+  back(`/app/schedule/jobs/${data!.id}`, `Job card ${jcNumber} added. Book its first visit with Book a visit.`);
 }
 
 export async function setJobStatus(formData: FormData) {

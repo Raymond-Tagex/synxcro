@@ -61,6 +61,7 @@ export default async function JobCardForm({ params }: { params: Promise<{ id: st
         </div>
         {j.notes && <p className="small" style={{ whiteSpace: "pre-line" }}><strong>Scope:</strong> {j.notes}</p>}
 
+        <div className="tablewrap">
         <table>
           <thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Technicians</th><th>Found and done</th></tr></thead>
           <tbody>
@@ -71,11 +72,12 @@ export default async function JobCardForm({ params }: { params: Promise<{ id: st
                 <td>{sastTime(v.starts_at)}–{sastTime(v.ends_at)}</td>
                 <td>{v.visit_type}{v.priority !== "Normal" ? ` · ${v.priority}` : ""}</td>
                 <td>{(v.visit_technicians ?? []).map((t: any) => t.name).join(", ") || ""}</td>
-                <td style={{ whiteSpace: "pre-line", minWidth: 200 }}>{v.work_done ?? (v.notes ? `Notes: ${v.notes}` : "")}</td>
+                <td style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{v.work_done ?? (v.notes ? `Notes: ${v.notes}` : "")}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
 
         <div className="sigbox" style={{ minHeight: 120 }}>
           <span className="label">Work done / findings (on site)</span>

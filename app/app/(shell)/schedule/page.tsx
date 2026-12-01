@@ -116,6 +116,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           {(byDay.get(date) ?? []).map((v) => card(v, true))}
         </div>
       ) : (
+        <>
+        {view === "month" && visits.length === 0 && <p className="card empty">No visits in this month{tech ? " for this technician" : ""}.</p>}
         <div className={view === "week" ? "week" : "month"}>
           {view === "month" && ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="label month-head">{d}</div>)}
           {days.map((d) => {
@@ -136,6 +138,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             );
           })}
         </div>
+        </>
       )}
     </div>
   );
