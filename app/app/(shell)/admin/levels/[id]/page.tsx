@@ -13,7 +13,8 @@ const LABELS: Record<string, string> = {
   stock_items: "Stock list", stock_requests: "Stock requests", stock_request_items: "Stock request lines (counts)",
   picking_slips: "Picking slips", picking_slip_items: "Picking slip lines (picked qty)",
   stock_returns: "Stock returns", stock_return_lines: "Stock return lines (received qty)",
-  tagex_bom: "BOMs", tagex_bom_lines: "BOM lines", supplier_quotes: "Supplier quotes", quote_lines: "Quote lines (prices)", suppliers: "Suppliers",
+  tagex_bom: "BOMs", tagex_bom_lines: "BOM lines", supplier_quotes: "Supplier quotes (edit = buyer: orders)", quote_lines: "Quote lines (prices)", suppliers: "Suppliers",
+  stock_screen: "Stock screen (view = warehouse: receives BOM deliveries)",
 };
 const FLAGS = [
   ["can_manage_users", "Admin: can manage people and access levels"],

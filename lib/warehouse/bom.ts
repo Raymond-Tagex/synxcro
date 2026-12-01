@@ -109,3 +109,15 @@ export function guessCategory(stockCategory?: string | null): string | null {
   ];
   return rules.find(([re]) => re.test(s))?.[1] ?? null;
 }
+
+/** Problems a delivery may come with (Tagex RECEIVE_ISSUES). */
+export const RECEIVE_ISSUES = ["Short", "Damaged", "Incorrect Item", "Over", "Other"] as const;
+
+/**
+ * PO-2026-50001-ABC: the BOM's number and the supplier's short code (else the first three letters of its name).
+ * Worked out, not stored: there is one purchase order per supplier per BOM.
+ */
+export function poNumber(bomNumber: string, supplier: { code?: string | null; name?: string | null }) {
+  const code = (supplier.code || (supplier.name ?? "").replace(/[^A-Za-z]/g, "").slice(0, 3) || "SUP").toUpperCase();
+  return `PO-${bomNumber.replace(/^BOM-/, "")}-${code}`;
+}

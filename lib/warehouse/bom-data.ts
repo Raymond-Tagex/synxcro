@@ -1,6 +1,6 @@
 import "server-only";
 import type { Context } from "@/lib/company";
-import { bomTotals, categoryOf, categoryRank, fromStock, toOrder, warehouseValue } from "@/lib/warehouse/bom";
+import { bomTotals, categoryOf, categoryRank, fromStock, poNumber, toOrder, warehouseValue } from "@/lib/warehouse/bom";
 
 export type QuoteView = { id: string; supplier_id: string; supplier_name: string; status: string; quote_ref: string | null; quote_date: string | null; valid_until: string | null; notes: string | null; withdrawn_reason: string | null };
 export type QuoteLineView = { id: string; quote_id: string; bom_line_id: string; unit_price: number; lead_time_days: number | null; note: string | null };
@@ -62,7 +62,34 @@ export async function loadBomView(ctx: Context, id: string) {
     bySupplier.set(key, s);
   }
 
-  return { bom: bom as any, lines, quotes, quoteLines, totals, vatRate, bySupplier: [...bySupplier.values()].sort((a, b) => b.exVat - a.exVat) };
+  // Purchase orders: the lines to buy, grouped by the quote their chosen price is on (one standing quote per supplier).
+  const supplierIds = [...new Set(quotes.map((q) => q.supplier_id))];
+  const { data: supplierRows } = supplierIds.length
+    ? await ctx.supabase.from("suppliers").select("id, name, code, contact_name, email, phone, vat_number, address").in("id", supplierIds)
+    : { data: [] as any[] };
+  const supplierById = new Map(((supplierRows ?? []) as any[]).map((s) => [s.id, s]));
+  const orderMap = new Map<string, { quote: QuoteView; supplier: any; po: string; lines: typeof lines }>();
+  const unordered: typeof lines = [];
+  for (const l of [...lines].sort((a, b) => a.line_no - b.line_no)) {
+    if (l.toOrder <= 0 && !l.ordered_at) continue;
+    if (!l.chosen) { if (l.toOrder > 0) unordered.push(l); continue; }
+    const q = l.chosen.quote;
+    const supplier = supplierById.get(q.supplier_id) ?? { name: q.supplier_name };
+    const o = orderMap.get(q.id) ?? { quote: q, supplier, po: poNumber((bom as any).number, supplier), lines: [] as typeof lines };
+    o.lines.push(l);
+    orderMap.set(q.id, o);
+  }
+  const orders = [...orderMap.values()]
+    .map((o) => {
+      const exVat = Math.round(o.lines.reduce((t, l) => t + (l.lineTotal ?? 0), 0) * 100) / 100;
+      const vat = Math.round(exVat * vatRate * 100) / 100;
+      const ordered = o.lines.filter((l) => l.ordered_at).length;
+      const received = o.lines.filter((l) => l.ordered_at && Number(l.qty_received) >= Number(l.qty_ordered)).length;
+      return { ...o, exVat, vat, inclVat: Math.round((exVat + vat) * 100) / 100, ordered, received };
+    })
+    .sort((a, b) => String(a.quote.supplier_name).localeCompare(String(b.quote.supplier_name)));
+
+  return { bom: bom as any, lines, quotes, quoteLines, totals, vatRate, bySupplier: [...bySupplier.values()].sort((a, b) => b.exVat - a.exVat), orders, noSupplier: unordered };
 }
 
 export type BomView = NonNullable<Awaited<ReturnType<typeof loadBomView>>>;

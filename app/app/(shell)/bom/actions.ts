@@ -438,3 +438,53 @@ export async function chooseLowest(formData: FormData) {
   refresh(id);
   back(path, n ? `Lowest price chosen on ${n} line${n === 1 ? "" : "s"}.` : "Every line to buy already has its lowest price, or has no price yet.");
 }
+
+// ── Ordering and receiving (phase 3) ──────────────────────────────────────
+// Each is the database's own step (bom_order, bom_unorder, bom_receive): it checks who may and stamps who and when.
+
+/** Every line bought from this supplier's quote, not yet ordered, is marked ordered for its quantity to buy. */
+export async function orderFromSupplier(formData: FormData) {
+  const ctx = await getContext();
+  const id = str(formData, "id");
+  const path = `/app/bom/${id}`;
+  const { bom } = await loadBom(ctx, id);
+  const { data, error } = await ctx.supabase.rpc("bom_order", { p_bom: id, p_quote: str(formData, "quote_id") });
+  if (error) back(path, error.message);
+  await audit({ email: ctx.email, companyId: ctx.companyId, action: `${bom.number}: ${data} line(s) marked ordered (${str(formData, "po")})`, result: "Allowed" });
+  refresh(id);
+  back(path, `${str(formData, "po")}: ${data} line${data === 1 ? "" : "s"} marked ordered.`);
+}
+
+/** Take a line's order back, with a reason, while nothing has arrived against it. */
+export async function unorderLine(formData: FormData) {
+  const ctx = await getContext();
+  const id = str(formData, "id");
+  const path = `/app/bom/${id}`;
+  const { bom } = await loadBom(ctx, id);
+  const why = str(formData, "reason");
+  const { error } = await ctx.supabase.rpc("bom_unorder", { p_line: str(formData, "line_id"), p_reason: why });
+  if (error) back(path, error.message);
+  await audit({ email: ctx.email, companyId: ctx.companyId, action: `${bom.number}: order undone on line ${str(formData, "line_no")}`, result: "Allowed", reason: why });
+  refresh(id);
+  back(path, `Order on line ${str(formData, "line_no")} undone.`);
+}
+
+/** A delivery against an ordered line. The key (made when the form was drawn) makes a double submit count once. */
+export async function receiveLine(formData: FormData) {
+  const ctx = await getContext();
+  const id = str(formData, "id");
+  const path = `/app/bom/${id}`;
+  const qty = numOrNull(str(formData, "qty"));
+  if (qty === null || Number.isNaN(qty)) back(path, `Line ${str(formData, "line_no")}: say how many arrived, as a number.`);
+  const { data, error } = await ctx.supabase.rpc("bom_receive", {
+    p_line: str(formData, "line_id"),
+    p_key: str(formData, "key"),
+    p_qty: qty,
+    p_issue: str(formData, "issue") || null,
+    p_note: str(formData, "note") || null,
+  });
+  if (error) back(path, `Line ${str(formData, "line_no")}: ${error.message}`);
+  refresh(id);
+  back(path, `Line ${str(formData, "line_no")}: ${Number(data).toLocaleString("en-ZA", { maximumFractionDigits: 3 })} received so far.`);
+}
+

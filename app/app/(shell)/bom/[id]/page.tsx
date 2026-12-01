@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { DocStatus } from "@/components/DocStatus";
 import { SubmitButton } from "@/components/SubmitButton";
 import { getContext } from "@/lib/company";
-import { BOM_CATEGORIES, BOM_OPEN, UNCATEGORISED } from "@/lib/warehouse/bom";
+import { BOM_CATEGORIES, BOM_OPEN, RECEIVE_ISSUES, UNCATEGORISED } from "@/lib/warehouse/bom";
 import { loadBomView, type QuoteLineView } from "@/lib/warehouse/bom-data";
 import { rand } from "@/lib/warehouse/returns";
-import { addBomLine, addQuote, bomStep, cancelBom, chooseLowest, saveBomHeader, saveBomLines, updateQuote, withdrawQuote } from "../actions";
+import { randomUUID } from "node:crypto";
+import { addBomLine, addQuote, bomStep, cancelBom, chooseLowest, orderFromSupplier, receiveLine, saveBomHeader, saveBomLines, unorderLine, updateQuote, withdrawQuote } from "../actions";
 
 export const metadata = { title: "BOM" };
 
@@ -20,12 +21,15 @@ export default async function BomPage({ params, searchParams }: { params: Promis
   if (!ctx.can("boms", "view")) notFound();
   const view = await loadBomView(ctx, id);
   if (!view) notFound();
-  const { bom, lines, quotes, quoteLines, totals, vatRate, bySupplier } = view;
+  const { bom, lines, quotes, quoteLines, totals, vatRate, bySupplier, orders, noSupplier } = view;
 
   const open = BOM_OPEN.includes(bom.status);
   const canEditBom = open && ctx.can("boms", "edit");
   const canApprove = ctx.can("boms", "approve");
   const mine = (bom.submitted_by_email ?? "").toLowerCase() === ctx.email.toLowerCase();
+  // Who may order and receive (the database checks the same: bom_may_buy, bom_may_receive).
+  const mayBuy = ctx.canManageUsers || ctx.can("quotes", "edit");
+  const mayReceive = mayBuy || ctx.can("stock_screen", "view");
   const canEditLines = open && ctx.can("bom_lines", "edit");
   const canAddLine = open && ctx.can("bom_lines", "create");
   const canQuote = open && ctx.can("quotes", "create") && ctx.can("quote_lines", "create");
@@ -200,8 +204,139 @@ export default async function BomPage({ params, searchParams }: { params: Promis
             </div>
           ))}
 
-        {bom.status === "Approved" && <p className="small" style={{ margin: 0 }}><strong>Approved.</strong> Its lines, prices and quotes are locked. Purchase orders come in phase 3.</p>}
+        {bom.status === "Approved" && <p className="small" style={{ margin: 0 }}><strong>Approved.</strong> Its lines, prices and quotes are locked. Order from each supplier below.</p>}
       </section>
+
+      {/* ── Purchase orders, ordering and receiving (phase 3), on an approved BOM ── */}
+      {bom.status === "Approved" && (
+        <section className="stack">
+          <h2>Purchase orders</h2>
+          <p className="small muted" style={{ margin: 0 }}>One purchase order per supplier, at the approved prices, ex VAT.</p>
+          {noSupplier.length > 0 && (
+            <p className="notice" style={{ margin: 0 }}>
+              {noSupplier.length} line{noSupplier.length === 1 ? "" : "s"} to buy have no supplier and are on no order: {noSupplier.map((l: any) => `#${l.line_no} ${l.description}`).join(" · ")}
+            </p>
+          )}
+          {orders.length === 0 && <p className="small muted">Nothing on this BOM is bought from a supplier.</p>}
+          {orders.map((o) => {
+            const open = o.lines.length - o.ordered;
+            return (
+              <div key={o.quote.id} className="card stack" style={{ gap: 10 }}>
+                <div className="row" style={{ justifyContent: "space-between" }}>
+                  <div>
+                    <strong>{o.quote.supplier_name}</strong> · <strong>{o.po}</strong>
+                    <div className="small muted">
+                      {[o.supplier?.contact_name, o.supplier?.email, o.supplier?.phone].filter(Boolean).join(" · ")}
+                      {o.quote.quote_ref ? ` · their quote ${o.quote.quote_ref}` : ""}
+                    </div>
+                  </div>
+                  <span className={`pill ${open === 0 ? (o.received === o.lines.length ? "done" : "dispatched") : o.ordered ? "partial" : "pending"}`}>
+                    {open === 0 ? (o.received === o.lines.length ? "Ordered, all received" : "Ordered") : o.ordered ? `${o.ordered} of ${o.lines.length} ordered` : "Not ordered"}
+                  </span>
+                </div>
+                <div className="tablewrap">
+                  <table className="list">
+                    <thead>
+                      <tr><th>#</th><th>Item</th><th className="num">To buy</th><th className="num">Unit price</th><th className="num">Total ex VAT</th><th>Ordered</th><th>Received</th></tr>
+                    </thead>
+                    <tbody>
+                      {o.lines.map((l: any) => {
+                        const outstanding = l.ordered_at ? Math.max(0, Number(l.qty_ordered) - Number(l.qty_received)) : null;
+                        return (
+                          <tr key={l.id}>
+                            <td>{l.line_no}</td>
+                            <td style={{ minWidth: 200 }}>
+                              {l.code ? <strong>{l.code} </strong> : null}{l.description}{l.unit ? <span className="muted"> · {l.unit}</span> : null}
+                              {l.receiving_log && (
+                                <details>
+                                  <summary className="small">Receiving log</summary>
+                                  <p className="small" style={{ whiteSpace: "pre-line", margin: "4px 0 0" }}>{String(l.receiving_log).replace(/ \[r:[A-Za-z0-9-]+\]/g, "")}</p>
+                                </details>
+                              )}
+                            </td>
+                            <td className="num">{qty(l.toOrder)}</td>
+                            <td className="num">{l.chosen ? rand(l.chosen.ql.unit_price) : "—"}</td>
+                            <td className="num">{l.lineTotal === null ? "—" : rand(l.lineTotal)}</td>
+                            <td className="small">
+                              {l.ordered_at ? (
+                                <>
+                                  {qty(l.qty_ordered)} · {when(l.ordered_at)}
+                                  <div className="muted">{l.ordered_by_name}</div>
+                                  {Number(l.qty_ordered) !== l.toOrder && <div>To buy is now {qty(l.toOrder)}</div>}
+                                  {mayBuy && Number(l.qty_received) === 0 && (
+                                    <details>
+                                      <summary>Undo order</summary>
+                                      <form action={unorderLine} className="stack" style={{ gap: 6, marginTop: 6 }}>
+                                        <input type="hidden" name="id" value={bom.id} />
+                                        <input type="hidden" name="line_id" value={l.id} />
+                                        <input type="hidden" name="line_no" value={l.line_no} />
+                                        <input name="reason" required minLength={6} placeholder="Why" aria-label={`Why line ${l.line_no} is no longer ordered`} />
+                                        <div><SubmitButton className="btn ghost small" pendingText="Undoing…">Undo order</SubmitButton></div>
+                                      </form>
+                                    </details>
+                                  )}
+                                </>
+                              ) : (
+                                <span className="muted">Not yet</span>
+                              )}
+                            </td>
+                            <td className="small" style={{ minWidth: 220 }}>
+                              {l.ordered_at ? (
+                                <>
+                                  <div>
+                                    <strong>{qty(l.qty_received)}</strong> of {qty(l.qty_ordered)}
+                                    {outstanding ? <span className="muted"> · {qty(outstanding)} outstanding</span> : Number(l.qty_received) > Number(l.qty_ordered) ? " · over" : " · all received"}
+                                  </div>
+                                  {l.received_at && <div className="muted">Last: {l.received_by_name} · {when(l.received_at)}</div>}
+                                  {mayReceive && (
+                                    <details>
+                                      <summary>Record a delivery</summary>
+                                      <form action={receiveLine} className="stack" style={{ gap: 6, marginTop: 6 }}>
+                                        <input type="hidden" name="id" value={bom.id} />
+                                        <input type="hidden" name="line_id" value={l.id} />
+                                        <input type="hidden" name="line_no" value={l.line_no} />
+                                        <input type="hidden" name="key" value={randomUUID()} />
+                                        <input name="qty" inputMode="decimal" required defaultValue={outstanding ? String(outstanding) : ""} placeholder="Qty that arrived" aria-label={`Quantity that arrived, line ${l.line_no}`} />
+                                        <select name="issue" defaultValue="" aria-label={`Problem with the delivery, line ${l.line_no}`}>
+                                          <option value="">No problem</option>
+                                          {RECEIVE_ISSUES.map((i) => <option key={i}>{i}</option>)}
+                                        </select>
+                                        <input name="note" placeholder="Note (supplier delivery note no., damage…)" aria-label={`Note, line ${l.line_no}`} />
+                                        <div><SubmitButton className="btn ghost small" pendingText="Recording…">Record delivery</SubmitButton></div>
+                                      </form>
+                                    </details>
+                                  )}
+                                </>
+                              ) : (
+                                <span className="muted">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="row" style={{ justifyContent: "space-between" }}>
+                  <span className="small">Total ex VAT <strong>{rand(o.exVat)}</strong> · incl VAT <strong>{rand(o.inclVat)}</strong></span>
+                  <div className="row">
+                    {mayBuy && open > 0 && (
+                      <form action={orderFromSupplier}>
+                        <input type="hidden" name="id" value={bom.id} />
+                        <input type="hidden" name="quote_id" value={o.quote.id} />
+                        <input type="hidden" name="po" value={o.po} />
+                        <SubmitButton className="btn primary small" pendingText="Marking…">{o.ordered ? `Mark the other ${open} ordered` : `Mark ordered (${open} line${open === 1 ? "" : "s"})`}</SubmitButton>
+                      </form>
+                    )}
+                    <a className="btn ghost small" href={`/print/po/${bom.id}?quote=${o.quote.id}`}>Print order</a>
+                    <a className="btn ghost small" href={`/api/bom/po?bom=${bom.id}&quote=${o.quote.id}`}>Excel</a>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       <form action={saveBomLines} className="stack">
         <input type="hidden" name="id" value={bom.id} />

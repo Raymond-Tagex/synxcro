@@ -24,6 +24,7 @@ export const MODULE_KEYS = {
   quotes: "supplier_quotes",
   quote_lines: "quote_lines",
   suppliers: "suppliers",
+  stock_screen: "stock_screen",
 } as const;
 export type Area = keyof typeof MODULE_KEYS;
 

@@ -88,8 +88,22 @@ Follows Tagex `bom.js` signOffStep / approvalStep. Every step is the database fu
   Awaiting Approval, Approved or Cancelled.
 - Printed sheet fills Prepared by / Quantities signed off by / Approved by from the stamps.
 
+## BOM phase 3: purchase orders, ordering, receiving (migration `0012_bom_ordering.sql`)
+Follows Tagex `bom.js` orderStep / receiveStep and the ordering view in `mod-tagexbom.js`.
+- Purchase orders are worked out, not stored: one per supplier per BOM (lines grouped by the quote their chosen price is on),
+  numbered PO-2026-50001-ABC (BOM number + supplier short code). Printed at `/print/po/[bom]?quote=`, Excel at `/api/bom/po`.
+- Ordering, on an Approved BOM: `bom_order(bom, quote)` marks every unordered line of that supplier ordered for its qty to buy
+  (who/when); `bom_unorder(line, reason)` while nothing has arrived. Buyer = supplier_quotes "edit", or an Admin.
+- Receiving: `bom_receive(line, key, qty, issue, note)` adds a delivery; over the order only as "Over"; 0 only with an issue;
+  minus (a correction) only by a buyer/Admin with a reason; each delivery one line in `receiving_log`, its key making a double
+  submit count once. Warehouse = stock_screen "view" (as in Tagex), a buyer or an Admin.
+- `bom_children_guard` (replaced) refuses any write of the order/receipt columns outside these functions, and still locks the
+  rest of an Approved BOM's lines.
+- Not done from Tagex: lines taken off as not required, stock supplied directly to site (Qty Delivered / Delivery Ref),
+  joining duplicates. Next: phase 4, costing per job card and the finance reports.
+
 ## Not built yet (next, in this order)
-1. BOM phases 3-4 (above).
+1. BOM phase 4 (above): costing and the finance reports.
 2. Then the O&M chain: scheduler, tickets, job cards and their reports (`C:\Projects\om-jc-logistics`).
 
 ## Verified on the live site (30 Nov 2026)
