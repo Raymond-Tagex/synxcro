@@ -113,6 +113,19 @@ Follows Tagex `bom.js` orderStep / receiveStep and the ordering view in `mod-tag
 - Not done from Tagex: lines taken off as not required, stock supplied directly to site (Qty Delivered / Delivery Ref),
   joining duplicates. Next: phase 4, costing per job card and the finance reports.
 
+## BOM phase 4a: project costing (migration `0016_costing.sql`)
+Follows Tagex `api/_lib/projectcosting.js`. Sums in `lib/finance/costing-math.ts` (tested on their own), reads in
+`lib/finance/costing.ts`, pages `app/app/(shell)/costing/`, Excel `/api/costing/xlsx`. Finance -> Costing.
+- Money kept off the job card: `job_costing` (budget, client's quote / project value, ex VAT) and `job_cost_entries`
+  (Labour, Transport, Accommodation, Rental, Other; dated; voided with a reason, never deleted).
+- Who: access-level key `project_costing` (view / edit); on plain roles owners and office only (`public.costing_can`,
+  and the same in `buildCan`).
+- Actual = materials (the job's BOMs, cancelled left out: stock at its cost + bought at the chosen price, less returns
+  credited once Received/Closed) + other costs. Status: loss (> quote), over (> budget), watch (> 90% budget), unset, ok.
+  A BOM belongs to a job through its stock request's job card.
+- Next, 4b: the BOM finance reports (CEO summary, cash flow by fortnight, supplier commitments, category breakdown;
+  Tagex `bomreport.js`).
+
 ## Not built yet (next, in this order)
 1. BOM phase 4 (above): costing and the finance reports.
 2. Then the O&M chain: scheduler, tickets, job cards and their reports (`C:\Projects\om-jc-logistics`).

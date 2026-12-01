@@ -25,6 +25,7 @@ export const MODULE_KEYS = {
   quote_lines: "quote_lines",
   suppliers: "suppliers",
   stock_screen: "stock_screen",
+  costing: "project_costing",
 } as const;
 export type Area = keyof typeof MODULE_KEYS;
 
@@ -69,6 +70,8 @@ function buildCan(role: Role, permissions: Permissions | null) {
   return (area: Area, op: Op) => {
     const module = MODULE_KEYS[area];
     if (permissions) return permissions[module]?.[op] === true;
+    // Money: on plain roles only owners and office staff see or set costs (public.costing_can says the same).
+    if (module === "project_costing") return role === "owner" || role === "office";
     if (op === "view") return true;
     if (op === "create" || op === "edit") return role !== "viewer";
     return role === "owner" || role === "office";
@@ -154,7 +157,6 @@ export const MODULES = [
   { key: "deliver", label: "Deliver", href: "/app/deliver", ready: true, area: "deliveries" as Area, blurb: "Dispatch to on-site sign-off." },
   { key: "projects", label: "Projects", href: "/app/projects", ready: false, area: null, blurb: "Residential and commercial project control." },
   { key: "other-requests", label: "Other requests", href: "/app/other-requests", ready: false, area: null, blurb: "Tools, PPE, training and stationery that belong to no job." },
-  { key: "costing", label: "Costing", href: "/app/costing", ready: false, area: null, blurb: "Budget, quote and actual cost per job." },
   { key: "expenses", label: "Expenses", href: "/app/expenses", ready: false, area: null, blurb: "Field expenses against the job." },
   { key: "docs", label: "Docs", href: "/app/docs", ready: false, area: null, blurb: "Job cards, delivery notes and reports." },
 ] as const;
