@@ -68,6 +68,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
         <div className="row">
           {live && ctx.can("jobs", "create") && <Link className="btn primary small" href={bookHref}>Book a visit</Link>}
           <a className="btn ghost small" href={`/print/ticket/${t.id}`}>Print ticket</a>
+          <a className="btn ghost small" href={`/print/ticket/${t.id}?report=1`}>Full report</a>
         </div>
       </div>
       {message && <p className="notice">{message}</p>}

@@ -9,10 +9,12 @@ export const metadata = { title: "Service ticket" };
 
 /**
  * The service ticket form (Tagex ticketform.js: the same format as the job card): the fault, the site, every visit for
- * it and what was done, the resolution, and space to sign. Never shows the money.
+ * it and what was done, the resolution, and space to sign. With ?report=1 it is the service ticket report (Tagex
+ * ticketreport.js): every visit with its status, the activity log and the resolution dates. Never shows the money.
  */
-export default async function TicketForm({ params }: { params: Promise<{ id: string }> }) {
+export default async function TicketForm({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ report?: string }> }) {
   const { id } = await params;
+  const report = (await searchParams).report === "1";
   const ctx = await getContext();
   if (!ctx.can("tickets", "view")) notFound();
   const { data } = await ctx.supabase
@@ -33,21 +35,25 @@ export default async function TicketForm({ params }: { params: Promise<{ id: str
     .select("id, starts_at, ends_at, status, visit_type, notes, work_done, visit_technicians(name)")
     .eq("ticket_id", id)
     .eq("company_id", ctx.companyId)
-    .not("status", "in", "(Cancelled,Rescheduled)")
     .order("starts_at");
-  const visits = (visitRows ?? []) as any[];
+  const visits = ((visitRows ?? []) as any[]).filter((v) => report || !["Cancelled", "Rescheduled"].includes(v.status));
+  const { data: eventRows } = report
+    ? await ctx.supabase.from("ticket_events").select("id, kind, text, by_name, created_at").eq("ticket_id", id).eq("company_id", ctx.companyId).neq("kind", "Cost").order("created_at")
+    : { data: [] };
+  const events = (eventRows ?? []) as any[];
   const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", dateStyle: "medium", timeStyle: "short" }) : "—");
 
   return (
     <main className="on-light">
       <div className="noprint row" style={{ justifyContent: "center" }}>
         <Link className="btn ghost" href={`/app/tickets/${t.id}`}>← Back to ticket</Link>
+        <Link className="btn ghost" href={report ? `/print/ticket/${t.id}` : `/print/ticket/${t.id}?report=1`}>{report ? "Ticket form" : "Full report"}</Link>
         <PrintButton />
       </div>
       <article className="doc">
         <header>
           <div className="stack" style={{ gap: 6 }}>
-            <p className="label">Service ticket</p>
+            <p className="label">{report ? "Service ticket report" : "Service ticket"}</p>
             <h1 style={{ fontSize: 28 }}>{t.ticket_ref}</h1>
             <p className="muted small">{t.category} · {t.priority} priority · {t.status}</p>
           </div>
@@ -75,15 +81,16 @@ export default async function TicketForm({ params }: { params: Promise<{ id: str
 
         <div className="tablewrap">
           <table>
-            <thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Technicians</th><th>Found and done</th></tr></thead>
+            <thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Technicians</th>{report && <th>Status</th>}<th>Found and done</th></tr></thead>
             <tbody>
-              {visits.length === 0 && <tr><td colSpan={5} className="muted">No visits booked.</td></tr>}
+              {visits.length === 0 && <tr><td colSpan={report ? 6 : 5} className="muted">No visits booked.</td></tr>}
               {visits.map((v) => (
                 <tr key={v.id}>
                   <td>{sastDate(v.starts_at)}</td>
                   <td>{sastTime(v.starts_at)}–{sastTime(v.ends_at)}</td>
                   <td>{v.visit_type}</td>
                   <td>{(v.visit_technicians ?? []).map((x: any) => x.name).join(", ")}</td>
+                  {report && <td>{v.status}</td>}
                   <td style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{v.work_done ?? (v.notes ? `Notes: ${v.notes}` : "")}</td>
                 </tr>
               ))}
@@ -91,9 +98,32 @@ export default async function TicketForm({ params }: { params: Promise<{ id: str
           </table>
         </div>
 
+        {report && (
+          <div className="tablewrap" style={{ marginTop: 12 }}>
+            <table>
+              <thead><tr><th>When</th><th>Activity</th><th>By</th></tr></thead>
+              <tbody>
+                {events.length === 0 && <tr><td colSpan={3} className="muted">No activity recorded.</td></tr>}
+                {events.map((e) => (
+                  <tr key={e.id}>
+                    <td style={{ whiteSpace: "nowrap" }}>{when(e.created_at)}</td>
+                    <td style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{e.text}</td>
+                    <td>{e.by_name ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
         <div className="sigbox" style={{ minHeight: 100 }}>
           <span className="label">Resolution</span>
           {t.resolution && <p className="small" style={{ whiteSpace: "pre-line", margin: "6px 0 0" }}>{t.resolution}</p>}
+          {report && (t.resolved_at || t.monitoring_ends || t.closed_at || t.cancel_reason) && (
+            <p className="small muted" style={{ margin: "6px 0 0" }}>
+              {[t.resolved_at && `Resolved ${when(t.resolved_at)}`, t.monitoring_ends && `Monitored by ${t.monitored_by ?? "—"} until ${t.monitoring_ends}`, t.closed_at && `Closed ${when(t.closed_at)}`, t.cancel_reason && `Cancelled: ${t.cancel_reason}`].filter(Boolean).join(" · ")}
+            </p>
+          )}
         </div>
         <div className="grid cols-2" style={{ marginTop: 12 }}>
           <div className="sigbox stack" style={{ gap: 4, minHeight: 90 }}>

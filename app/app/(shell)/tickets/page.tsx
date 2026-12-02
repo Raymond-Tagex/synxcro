@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getContext } from "@/lib/company";
 import { OPEN_TICKET_STATUSES, TICKET_CATEGORIES, TICKET_TONE, monitoringOverdue } from "@/lib/om/tickets";
+import { reportQuery } from "@/lib/om/ticket-list";
 import { PRIORITY_TONE } from "@/lib/om/visits";
 
 export const metadata = { title: "Tickets" };
@@ -46,7 +47,11 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
           <h1>Service tickets</h1>
           <p className="muted">One reported fault each. Book visits from the ticket; it moves on as they are booked.</p>
         </div>
-        {ctx.can("tickets", "create") && <Link className="btn primary" href="/app/tickets/new">Log a ticket</Link>}
+        <div className="row">
+          <a className="btn ghost small" href={`/print/tickets?${reportQuery({ show, category: sp.category, mine: sp.mine, q: sp.q })}`}>Print list</a>
+          <a className="btn ghost small" href={`/api/tickets/xlsx?${reportQuery({ show, category: sp.category, mine: sp.mine, q: sp.q })}`}>Excel</a>
+          {ctx.can("tickets", "create") && <Link className="btn primary" href="/app/tickets/new">Log a ticket</Link>}
+        </div>
       </div>
       {sp.message && <p className="notice">{sp.message}</p>}
 

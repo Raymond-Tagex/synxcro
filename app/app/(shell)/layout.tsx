@@ -21,7 +21,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
     { label: null, items: [{ href: "/app", label: "Dashboard", ready: true }] },
     {
       label: "Operations",
-      items: [...mod("schedule"), ...page(ctx.can("tickets", "view"), "/app/tickets", "Tickets"), ...mod("projects"), ...page(ctx.can("clients", "view"), "/app/sites", "Clients & sites"), ...mod("docs")],
+      items: [...page(ctx.can("tickets", "view") || ctx.can("site_information", "view"), "/app/om", "O&M overview"), ...mod("schedule"), ...page(ctx.can("tickets", "view"), "/app/tickets", "Tickets"), ...mod("projects"), ...page(ctx.can("clients", "view"), "/app/sites", "Clients & sites"), ...mod("docs")],
     },
     {
       label: "Stock",

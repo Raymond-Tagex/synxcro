@@ -189,10 +189,22 @@ Follows `om-jc-logistics` (mod-siteinfo.js). The permanent profile of a site and
 - Viewing: signed links valid for an hour, made when the site page loads. Photos show as a gallery by category.
 - Archived with a reason, never deleted (the file stays in storage). No FICA or financial papers (the form says so).
 
+## O&M phase 4: dashboard and reports (no migration)
+- `/app/om` (nav: Operations -> O&M overview): open tickets (urgent, unassigned, monitoring ended, age buckets, by status,
+  category and person, opened/resolved this month, average days to resolve), site visits (today, this week, completed this
+  month, next 14 days with no technician, past and still open, per technician this week), and sites (systems by status,
+  offline, services overdue or due in 30 days, warranties expired or ending in 90 days, faulty equipment, missing documents).
+  Each section shows only when the person can view tickets, jobs or site information. The sums are pure functions in
+  `lib/om/om-math.ts`.
+- Ticket list report (Tagex ticket-report.js): `/print/tickets` and `/api/tickets/xlsx`, both from `lib/om/ticket-list.ts`,
+  carrying the Tickets page filters (show, category, mine, q) and a sort (ticket number, date reported, technician). Buttons on
+  the Tickets page and the overview. Never includes cost.
+- Service ticket report (Tagex ticketreport.js): `/print/ticket/[id]?report=1` adds every visit with its status (cancelled
+  too), the activity log (cost entries left out) and the resolution, monitoring and closing dates. "Full report" on the ticket.
+
 ## Not built yet (next, in this order)
-1. O&M phase 4: O&M dashboard and reports (ticket list and service ticket report, services due, warranties).
-2. Spares on tickets and visits.
-3. Billing (Paystack).
+1. Spares on tickets and visits.
+2. Billing (Paystack).
 
 ## Verified on the live site (30 Nov 2026)
 The SR -> PS -> DN chain was clicked through end to end on synxcro.vercel.app (SR-2026-50001, PS-2026-50001, DN-20261130-501 are
