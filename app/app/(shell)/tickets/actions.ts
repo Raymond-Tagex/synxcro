@@ -34,6 +34,14 @@ async function checkJob(ctx: Context, jobId: string) {
   return data ? jobId : undefined;
 }
 
+/** Equipment named on a ticket: must be this company's. */
+async function checkEquipment(ctx: Context, id: string, path: string) {
+  if (!id) return null;
+  const { data } = await ctx.supabase.from("site_equipment").select("id").eq("id", id).eq("company_id", ctx.companyId).maybeSingle();
+  if (!data) back(path, "That equipment was not found.");
+  return id;
+}
+
 /** Log a fault: numbered TKT-2026-0001, status New (or Assigned when someone is given it). */
 export async function createTicket(formData: FormData) {
   const ctx = await getContext();
@@ -112,6 +120,7 @@ export async function saveTicketDetails(formData: FormData) {
     asset: str(formData, "asset") || null,
     error_code: str(formData, "error_code") || null,
     job_id: jobId,
+    ...(formData.has("equipment_id") ? { equipment_id: await checkEquipment(ctx, str(formData, "equipment_id"), path) } : {}),
   };
   const changed = Object.entries(fields).filter(([k, v]) => (t[k] ?? null) !== v).map(([k]) => k.replace(/_/g, " "));
   if (!changed.length) back(path, "Nothing changed.");

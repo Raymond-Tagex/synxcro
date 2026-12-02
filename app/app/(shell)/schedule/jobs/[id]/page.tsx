@@ -23,7 +23,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   if (!ctx.can("jobs", "view")) notFound();
   const { data } = await ctx.supabase
     .from("jobs")
-    .select("*, sites(name, address, clients(name)), site_visits(id, starts_at, ends_at, status, priority, visit_type, work_done, visit_technicians(name))")
+    .select("*, sites(id, name, address, clients(name)), site_visits(id, starts_at, ends_at, status, priority, visit_type, work_done, visit_technicians(name))")
     .eq("id", id)
     .eq("company_id", ctx.companyId)
     .maybeSingle();
@@ -45,7 +45,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
         <div>
           <p className="label">Job card · {JOB_TYPES[j.job_type]}</p>
           <h1>{j.jc_number ?? "No JC"} · {j.title} <Status value={j.status} /></h1>
-          <p className="muted">{[site?.name, site?.address, one(site?.clients)?.name].filter(Boolean).join(" · ") || "No site"}</p>
+          <p className="muted">{site ? <><Link href={`/app/sites/${site.id}`}>{site.name}</Link>{[site.address, one(site.clients)?.name].filter(Boolean).map((x: string) => ` · ${x}`).join("")}</> : "No site"}</p>
         </div>
         <div className="row">
           {ctx.can("jobs", "create") && <Link className="btn primary small" href={`/app/schedule/visit/new?job=${j.id}`}>Book a visit</Link>}

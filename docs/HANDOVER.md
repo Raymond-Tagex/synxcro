@@ -165,9 +165,23 @@ tickets, one ticket has many visits (`site_visits.ticket_id`). Numbered TKT-2026
   tickets listed on the job card page; open tickets on the Dashboard.
 - Not yet: spares on a ticket (Tagex requests parts from the stock list on a ticket or visit).
 
+## O&M phase 3: site information (migration `0020_site_information.sql`)
+Follows `om-jc-logistics` (mod-siteinfo.js). The permanent profile of a site and its system, on `/app/sites/[id]`
+(open a site from Clients & sites). Governed by the Tagex `site_information` module.
+- `site_profiles` (one row per site): status, category, type, SUB/SOL, people, site contact, dates, contract type and
+  term (no money), the system (panels, inverters, batteries, monitoring), notes, and the document checklist
+  (Complete / Missing / Pending / Not Applicable per document). The fields are listed once in `lib/om/site-info.ts`
+  (PROFILE_GROUPS), used by both the page and `saveSiteProfile`.
+- `site_equipment`: type, make, model, serial (a serial already on file needs "record it anyway"), quantity, dates,
+  warranty expiry (expired / ending within 90 days flagged), status. Retired with Removed / Replaced, never deleted.
+- `site_events`: the site's history, never edited. No FICA or financial fields, by design.
+- A ticket can name the equipment at fault (`tickets.equipment_id`); the ticket shows its warranty. Job cards and
+  tickets link to the site page; the site page lists its job cards and tickets.
+- Not yet: uploading documents and photos (needs a storage bucket), CSV import of sites, the site report PDF.
+
 ## Not built yet (next, in this order)
-1. O&M phase 3: site information (equipment, documents per site).
-2. O&M phase 4: O&M dashboard and reports (ticket list and service ticket report).
+1. Documents and photos on a site (Supabase Storage bucket with company-scoped access).
+2. O&M phase 4: O&M dashboard and reports (ticket list and service ticket report, services due, warranties).
 3. Spares on tickets and visits.
 4. Billing (Paystack).
 

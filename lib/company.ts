@@ -27,6 +27,7 @@ export const MODULE_KEYS = {
   stock_screen: "stock_screen",
   costing: "project_costing",
   tickets: "tickets",
+  site_information: "site_information",
 } as const;
 export type Area = keyof typeof MODULE_KEYS;
 

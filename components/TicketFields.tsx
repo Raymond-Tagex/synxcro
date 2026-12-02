@@ -4,7 +4,7 @@ import { VISIT_PRIORITIES } from "@/lib/om/visits";
 type Option = { id: string; label: string };
 
 /** The fault's details, the same on "Log a ticket" and on the ticket's own page. */
-export function TicketFields({ t = {}, jobs }: { t?: Record<string, any>; jobs: Option[] }) {
+export function TicketFields({ t = {}, jobs, equipment = [] }: { t?: Record<string, any>; jobs: Option[]; equipment?: Option[] }) {
   const full = { gridColumn: "1 / -1" };
   return (
     <div className="grid cols-2">
@@ -28,6 +28,15 @@ export function TicketFields({ t = {}, jobs }: { t?: Record<string, any>; jobs: 
           {jobs.map((j) => <option key={j.id} value={j.id}>{j.label}</option>)}
         </select>
       </label>
+      {equipment.length > 0 && (
+        <label className="field">
+          <span>Equipment on record (from the site)</span>
+          <select name="equipment_id" defaultValue={t.equipment_id ?? ""}>
+            <option value="">Not on record / not known</option>
+            {equipment.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+          </select>
+        </label>
+      )}
       <label className="field"><span>Equipment at fault</span><input name="asset" defaultValue={t.asset ?? ""} placeholder="e.g. Inverter 2, battery bank B" /></label>
       <label className="field"><span>Error code</span><input name="error_code" defaultValue={t.error_code ?? ""} /></label>
       <label className="field">

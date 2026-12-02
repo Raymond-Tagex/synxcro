@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getContext } from "@/lib/company";
 import { createClientRecord, createSite } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -27,6 +28,7 @@ export default async function SitesPage({ searchParams }: { searchParams: Promis
         </div>
       </div>
       {message && <p className="notice error">{message}</p>}
+      <p className="muted small">Open a site for its system, equipment, documents, job cards and tickets.</p>
       <div className="grid cols-2">
         <section className="stack">
           <h2>Sites</h2>
@@ -36,7 +38,7 @@ export default async function SitesPage({ searchParams }: { searchParams: Promis
               <tbody>
                 {(sites ?? []).length === 0 && <tr><td colSpan={3} className="muted">No sites yet.</td></tr>}
                 {(sites ?? []).map((s: any) => (
-                  <tr key={s.id}><td><strong>{s.name}</strong></td><td>{clientName(s.clients)}</td><td>{hideAddress ? "Hidden" : s.address ?? "—"}</td></tr>
+                  <tr key={s.id}><td><Link href={`/app/sites/${s.id}`}><strong>{s.name}</strong></Link></td><td>{clientName(s.clients)}</td><td>{hideAddress ? "Hidden" : s.address ?? "—"}</td></tr>
                 ))}
               </tbody>
             </table>

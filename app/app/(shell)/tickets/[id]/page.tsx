@@ -4,6 +4,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { TicketFields } from "@/components/TicketFields";
 import { getContext } from "@/lib/company";
 import { companyPeople } from "@/lib/om/people";
+import { warrantyState } from "@/lib/om/site-info";
 import { TICKET_STATUSES, TICKET_TONE, monitoringOverdue, saToday } from "@/lib/om/tickets";
 import { PRIORITY_TONE, VISIT_TONE, sastDate, sastTime } from "@/lib/om/visits";
 import { addTicketNote, assignTicket, saveTicketCost, saveTicketDetails, setTicketStatus } from "../actions";
@@ -19,7 +20,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   if (!ctx.can("tickets", "view")) notFound();
   const { data } = await ctx.supabase
     .from("tickets")
-    .select("*, jobs(id, jc_number, title, sites(name, address))")
+    .select("*, jobs(id, jc_number, title, sites(id, name, address)), site_equipment(id, equipment_type, manufacturer, model, serial_number, status, warranty_expiry)")
     .eq("id", id)
     .eq("company_id", ctx.companyId)
     .maybeSingle();
@@ -41,6 +42,12 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
     canEdit && live ? ctx.supabase.from("jobs").select("id, jc_number, title, sites(name)").eq("company_id", ctx.companyId).neq("status", "cancelled").order("created_at", { ascending: false }).limit(500) : Promise.resolve({ data: [] }),
   ]);
   const visits = (visitRows ?? []) as any[];
+  const eq = one(t.site_equipment);
+  const w = eq ? warrantyState(eq.warranty_expiry) : null;
+  const { data: eqRows } = site && canEdit && live && ctx.can("site_information", "view")
+    ? await ctx.supabase.from("site_equipment").select("id, equipment_type, manufacturer, model, serial_number, status").eq("site_id", site.id).eq("company_id", ctx.companyId).not("status", "in", "(Removed,Replaced)").order("equipment_type")
+    : { data: [] };
+  const equipmentOptions = ((eqRows ?? []) as any[]).map((e) => ({ id: e.id, label: [e.equipment_type, e.manufacturer, e.model, e.serial_number && `S/N ${e.serial_number}`].filter(Boolean).join(" · ") }));
   const jobs = ((jobRows ?? []) as any[]).map((j) => ({ id: j.id, label: `${j.jc_number ?? "No JC"} · ${one(j.sites)?.name ?? j.title}` }));
   if (job && !jobs.some((j) => j.id === job.id)) jobs.unshift({ id: job.id, label: `${job.jc_number ?? "No JC"} · ${site?.name ?? job.title}` });
   const late = monitoringOverdue(t);
@@ -56,7 +63,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
             {t.ticket_ref} · {t.subject} <span className={`pill ${TICKET_TONE[t.status] ?? ""}`}>{t.status}</span>{" "}
             <span className={`pill ${PRIORITY_TONE[t.priority] ?? ""}`}>{t.priority}</span>
           </h1>
-          <p className="muted">{job ? `${job.jc_number ?? "No JC"} · ${[site?.name, site?.address].filter(Boolean).join(", ") || job.title}` : "No job card yet"}</p>
+          <p className="muted">{job ? <>{job.jc_number ?? "No JC"} · {site ? <Link href={`/app/sites/${site.id}`}>{[site.name, site.address].filter(Boolean).join(", ")}</Link> : job.title}</> : "No job card yet"}</p>
         </div>
         <div className="row">
           {live && ctx.can("jobs", "create") && <Link className="btn primary small" href={bookHref}>Book a visit</Link>}
@@ -79,6 +86,13 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
           <div><span className="label">Logged by</span><div>{t.created_by_name ?? "—"} · {when(t.created_at)}</div></div>
           <div><span className="label">Resolved / closed</span><div>{when(t.resolved_at)} / {when(t.closed_at)}</div></div>
         </div>
+        {eq && (
+          <p className="small" style={{ margin: 0 }}>
+            <strong>Equipment:</strong> {[eq.equipment_type, eq.manufacturer, eq.model].filter(Boolean).join(" ")}{eq.serial_number ? `, S/N ${eq.serial_number}` : ""} · {eq.status}
+            {eq.warranty_expiry ? ` · warranty ${w === "expired" ? "expired" : "until"} ${eq.warranty_expiry}` : " · no warranty date"}
+            {w === "ok" || w === "soon" ? " (a warranty claim may apply)" : ""}
+          </p>
+        )}
         {t.description && <p style={{ whiteSpace: "pre-line", margin: 0 }}><strong>Reported:</strong> {t.description}</p>}
         {t.resolution && <p style={{ whiteSpace: "pre-line", margin: 0 }}><strong>Resolution:</strong> {t.resolution}</p>}
         {t.cancel_reason && <p className="small" style={{ margin: 0 }}><strong>Cancelled:</strong> {t.cancel_reason}</p>}
@@ -161,7 +175,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
           <summary><strong>Change the details</strong> (category, subject, job card, who reported it)</summary>
           <form action={saveTicketDetails} className="stack" style={{ marginTop: 12 }}>
             <input type="hidden" name="id" value={t.id} />
-            <TicketFields t={t} jobs={jobs} />
+            <TicketFields t={t} jobs={jobs} equipment={equipmentOptions} />
             <div><SubmitButton className="btn ghost" pendingText="Saving…">Save details</SubmitButton></div>
           </form>
         </details>

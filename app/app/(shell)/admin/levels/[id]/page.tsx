@@ -17,6 +17,7 @@ const LABELS: Record<string, string> = {
   stock_screen: "Stock screen (view = warehouse: receives BOM deliveries)",
   project_costing: "Project costing (budget, quote and cost per job card)",
   tickets: "Service tickets (deny Cost Recoverable to hide the money)",
+  site_information: "Site information (system, equipment, documents per site)",
 };
 const FLAGS = [
   ["can_manage_users", "Admin: can manage people and access levels"],
