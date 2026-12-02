@@ -177,13 +177,22 @@ Follows `om-jc-logistics` (mod-siteinfo.js). The permanent profile of a site and
 - `site_events`: the site's history, never edited. No FICA or financial fields, by design.
 - A ticket can name the equipment at fault (`tickets.equipment_id`); the ticket shows its warranty. Job cards and
   tickets link to the site page; the site page lists its job cards and tickets.
-- Not yet: uploading documents and photos (needs a storage bucket), CSV import of sites, the site report PDF.
+- Not yet: CSV import of sites, the site report PDF.
+
+## Site documents and photos (migration `0021_site_files.sql`)
+- Private Storage bucket `site-files` (25 MB a file; photos, PDF, Office, CSV, text, zip), objects at
+  `<company_id>/<site_id>/<uuid>-<name>`. No storage policies: only the server (service role) touches it.
+- Upload (`components/SiteFileUpload.tsx`, `app/app/(shell)/sites/file-actions.ts`): the server checks the person and
+  issues one-time signed upload URLs; the browser PUTs the files straight to Storage (two at a time, with progress), so
+  Vercel's ~4.5 MB request limit does not apply; then the server confirms each object exists in that company's and
+  site's folder and records it in `site_files`. A document filed under a checklist heading marks it Complete.
+- Viewing: signed links valid for an hour, made when the site page loads. Photos show as a gallery by category.
+- Archived with a reason, never deleted (the file stays in storage). No FICA or financial papers (the form says so).
 
 ## Not built yet (next, in this order)
-1. Documents and photos on a site (Supabase Storage bucket with company-scoped access).
-2. O&M phase 4: O&M dashboard and reports (ticket list and service ticket report, services due, warranties).
-3. Spares on tickets and visits.
-4. Billing (Paystack).
+1. O&M phase 4: O&M dashboard and reports (ticket list and service ticket report, services due, warranties).
+2. Spares on tickets and visits.
+3. Billing (Paystack).
 
 ## Verified on the live site (30 Nov 2026)
 The SR -> PS -> DN chain was clicked through end to end on synxcro.vercel.app (SR-2026-50001, PS-2026-50001, DN-20261130-501 are

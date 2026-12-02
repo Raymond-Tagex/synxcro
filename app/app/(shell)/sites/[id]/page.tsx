@@ -9,6 +9,10 @@ import {
 import { TICKET_TONE } from "@/lib/om/tickets";
 import { JOB_TYPES, Status } from "@/components/Status";
 import { addEquipment, saveEquipment, saveSiteProfile } from "../info-actions";
+import { archiveSiteFile } from "../file-actions";
+import { SiteFileUpload } from "@/components/SiteFileUpload";
+import { SITE_FILES_BUCKET, fileSize, isImage } from "@/lib/om/site-files";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata = { title: "Site" };
 
@@ -73,6 +77,21 @@ export default async function SitePage({ params, searchParams }: { params: Promi
     : { data: [] };
   const tickets = (ticketRows ?? []) as any[];
   const docs = (p.documents ?? {}) as Record<string, string>;
+  // Files: the record says what is there; short-lived signed links open them (the bucket is private).
+  const { data: fileRows } = canInfo
+    ? await ctx.supabase.from("site_files").select("*").eq("site_id", id).eq("company_id", ctx.companyId).order("created_at", { ascending: false }).limit(500)
+    : { data: [] };
+  const files = (fileRows ?? []) as any[];
+  const activeFiles = files.filter((f) => f.status === "Active");
+  const links = new Map<string, string>();
+  if (activeFiles.length) {
+    const { data: signed } = await createAdminClient().storage.from(SITE_FILES_BUCKET).createSignedUrls(activeFiles.map((f) => f.path), 3600);
+    for (const x of signed ?? []) if (x.path && x.signedUrl) links.set(x.path, x.signedUrl);
+  }
+  const photos = activeFiles.filter((f) => f.kind === "Photo");
+  const documents = activeFiles.filter((f) => f.kind === "Document");
+  const archived = files.filter((f) => f.status === "Archived");
+  const filesFor = (k: string) => documents.filter((f) => f.doc_key === k);
   const missingDocs = DOC_KEYS.filter((k) => docs[k] === "Missing").length;
   const warrantyIssues = equipment.filter((e) => !["Removed", "Replaced"].includes(e.status) && ["expired", "soon"].includes(warrantyState(e.warranty_expiry) ?? "")).length;
   const hideAddress = ctx.hidden("clients", "address");
@@ -133,14 +152,74 @@ export default async function SitePage({ params, searchParams }: { params: Promi
             <h2>Documents {missingDocs > 0 && <span className="pill failed">{missingDocs} missing</span>}</h2>
             <div className="grid cols-3 small">
               {DOC_KEYS.map((k) => (
-                <div key={k} className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-                  <span>{k}</span>
-                  {docs[k] ? <span className={`pill ${DOC_TONE[docs[k]] ?? ""}`}>{docs[k]}</span> : <span className="muted">Not set</span>}
+                <div key={k} className="stack" style={{ gap: 2 }}>
+                  <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
+                    <span>{k}</span>
+                    {docs[k] ? <span className={`pill ${DOC_TONE[docs[k]] ?? ""}`}>{docs[k]}</span> : <span className="muted">Not set</span>}
+                  </div>
+                  {(k === "Site Photos" ? [] : filesFor(k)).map((f) => (
+                    <a key={f.id} href={links.get(f.path)} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: "anywhere" }}>{f.file_name}</a>
+                  ))}
+                  {k === "Site Photos" && photos.length > 0 && <span className="muted">{photos.length} photo{photos.length === 1 ? "" : "s"} below</span>}
                 </div>
               ))}
             </div>
-            <p className="small muted" style={{ margin: 0 }}>A checklist for now; uploading the files comes next.</p>
+            <p className="small muted" style={{ margin: 0 }}>Filing a document under a heading marks it Complete.</p>
           </section>
+
+          <section className="stack">
+            <h2>Documents ({documents.length})</h2>
+            {documents.length === 0 ? <p className="muted small">No documents uploaded.</p> : (
+              <div className="tablewrap">
+                <table className="list">
+                  <thead><tr><th>File</th><th>Filed as</th><th>Added</th><th></th></tr></thead>
+                  <tbody>
+                    {documents.map((f) => (
+                      <tr key={f.id}>
+                        <td><a href={links.get(f.path)} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: "anywhere" }}><strong>{f.file_name}</strong></a><div className="small muted">{fileSize(f.size_bytes)}{f.caption ? ` · ${f.caption}` : ""}</div></td>
+                        <td className="small">{f.doc_key ?? "Other"}</td>
+                        <td className="small">{when(f.created_at)}<div className="muted">{f.uploaded_by}</div></td>
+                        <td>{canEditEquipment && <ArchiveFile siteId={s.id} fileId={f.id} />}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="stack">
+            <h2>Photos ({photos.length})</h2>
+            {photos.length === 0 ? <p className="muted small">No photos uploaded.</p> : (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(160px, 100%), 1fr))", gap: 10 }}>
+                {photos.map((f) => (
+                  <figure key={f.id} className="card" style={{ margin: 0, padding: 8, display: "grid", gap: 6 }}>
+                    <a href={links.get(f.path)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${f.file_name}`}>
+                      {isImage(f.mime_type) && links.get(f.path)
+                        ? <img src={links.get(f.path)} alt={f.caption ?? f.file_name} loading="lazy" style={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover", borderRadius: "var(--radius-sm)", display: "block" }} />
+                        : <div className="small muted" style={{ aspectRatio: "4 / 3", display: "grid", placeItems: "center", background: "var(--surface-sunk)", borderRadius: "var(--radius-sm)" }}>Open {f.file_name.split(".").pop()?.toUpperCase()}</div>}
+                    </a>
+                    <figcaption className="small">
+                      <strong>{f.photo_category ?? "Not sorted"}</strong>{f.caption ? ` · ${f.caption}` : ""}
+                      <div className="muted">{new Date(f.created_at).toLocaleDateString("en-ZA", { timeZone: "Africa/Johannesburg" })} · {f.uploaded_by}</div>
+                    </figcaption>
+                    {canEditEquipment && <ArchiveFile siteId={s.id} fileId={f.id} />}
+                  </figure>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {canEdit && <SiteFileUpload siteId={s.id} />}
+
+          {archived.length > 0 && (
+            <details className="card">
+              <summary>Archived files ({archived.length})</summary>
+              <div className="stack small" style={{ gap: 6, marginTop: 8 }}>
+                {archived.map((f) => <div key={f.id}><strong>{f.file_name}</strong> <span className="muted">archived by {f.archived_by} · {when(f.archived_at)}: {f.archived_reason}</span></div>)}
+              </div>
+            </details>
+          )}
 
           {canEdit && (
             <details className="card">
@@ -271,5 +350,19 @@ export default async function SitePage({ params, searchParams }: { params: Promi
         </section>
       )}
     </div>
+  );
+}
+
+function ArchiveFile({ siteId, fileId }: { siteId: string; fileId: string }) {
+  return (
+    <details className="small">
+      <summary>Archive</summary>
+      <form action={archiveSiteFile} className="stack" style={{ gap: 6, marginTop: 6 }}>
+        <input type="hidden" name="site_id" value={siteId} />
+        <input type="hidden" name="file_id" value={fileId} />
+        <input name="reason" required minLength={4} placeholder="Why (e.g. wrong site, duplicate)" aria-label="Why the file is archived" />
+        <SubmitButton className="btn ghost small" pendingText="Archiving…">Archive file</SubmitButton>
+      </form>
+    </details>
   );
 }
