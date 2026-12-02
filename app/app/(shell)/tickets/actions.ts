@@ -169,7 +169,7 @@ export async function setTicketStatus(formData: FormData) {
   await logTicket(ctx, id, "Status", `${t.status} → ${to}.${extra}${note ? ` ${note}` : ""}`, t.status, to);
   await audit({ email: ctx.email, companyId: ctx.companyId, action: `Ticket ${t.ticket_ref}: ${t.status} -> ${to}`, result: "Allowed" });
   refresh(id);
-  back(path, `Ticket ${to}.`);
+  back(path, `Ticket moved to ${to}.`);
 }
 
 /** Give the ticket to someone (a company person). A New ticket becomes Assigned. */

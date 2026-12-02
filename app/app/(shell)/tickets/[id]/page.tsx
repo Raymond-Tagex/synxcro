@@ -149,7 +149,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
           <h2>Cost</h2>
           <div className="grid cols-2">
             <label className="row" style={{ gap: 8 }}><input type="checkbox" name="cost_recoverable" defaultChecked={!!cost?.cost_recoverable} disabled={!canEdit} style={{ width: 20, minHeight: 20 }} /> Cost recoverable (the client pays)</label>
-            <label className="field"><span>What the ticket cost (R, ex VAT)</span><input name="cost" inputMode="decimal" defaultValue={cost?.cost ?? ""} disabled={!canEdit} /></label>
+            <label className="field"><span>What the ticket cost (R, ex VAT)</span><input name="cost" inputMode="decimal" defaultValue={cost?.cost != null ? Number(cost.cost).toFixed(2) : ""} disabled={!canEdit} /></label>
           </div>
           {cost?.updated_by && <p className="small muted" style={{ margin: 0 }}>Last set by {cost.updated_by} · {when(cost.updated_at)}</p>}
           {canEdit && <div><SubmitButton className="btn ghost" pendingText="Saving…">Save cost</SubmitButton></div>}
