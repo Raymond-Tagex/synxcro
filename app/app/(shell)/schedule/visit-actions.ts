@@ -9,6 +9,7 @@ import { audit } from "@/lib/tagex/session";
 import { actorName } from "@/lib/warehouse/slips";
 import { ACTIVE_STATUSES, NEXT_STEPS, VISIT_PRIORITIES, VISIT_TYPES, isDate, sastTime, sastToIso, type VisitStatus } from "@/lib/om/visits";
 import { companyPeople } from "@/lib/om/people";
+import { ticketVisitBooked } from "@/lib/om/ticket-log";
 
 export type VisitFormState = { error?: string; conflicts?: string[] };
 
@@ -108,6 +109,14 @@ export async function saveVisit(_prev: VisitFormState, formData: FormData): Prom
     if (!job) return { error: "Choose the job card." };
   }
 
+  // A visit for a service ticket: the ticket must be this company's and still open.
+  const ticketId = visitId ? null : str(formData, "ticket_id") || null;
+  if (ticketId) {
+    const { data: tk } = await ctx.supabase.from("tickets").select("id, status").eq("id", ticketId).eq("company_id", ctx.companyId).maybeSingle();
+    if (!tk) return { error: "That ticket was not found." };
+    if (["Closed", "Cancelled"].includes(tk.status)) return { error: `The ticket is ${tk.status}: book no more visits for it.` };
+  }
+
   const status = str(formData, "status");
   const fields = {
     starts_at: startsAt,
@@ -124,7 +133,7 @@ export async function saveVisit(_prev: VisitFormState, formData: FormData): Prom
   } else {
     const { data: v, error } = await ctx.supabase
       .from("site_visits")
-      .insert({ ...fields, company_id: ctx.companyId, job_id: jobId, status: status === "Draft" ? "Draft" : "Scheduled", created_by_email: ctx.email, created_by_name: actorName(ctx) })
+      .insert({ ...fields, company_id: ctx.companyId, job_id: jobId, ticket_id: ticketId, status: status === "Draft" ? "Draft" : "Scheduled", created_by_email: ctx.email, created_by_name: actorName(ctx) })
       .select("id")
       .single();
     if (error || !v) return { error: error?.message ?? "Could not save the visit." };
@@ -141,6 +150,8 @@ export async function saveVisit(_prev: VisitFormState, formData: FormData): Prom
     const { error } = await ctx.supabase.from("visit_technicians").insert(add.map((t) => ({ visit_id: id, company_id: ctx.companyId, user_id: t.user_id, name: t.name, email: t.email })));
     if (error) return { error: `The visit was saved but its technicians were not: ${error.message}` };
   }
+  if (ticketId && status !== "Draft") await ticketVisitBooked(ctx, ticketId, jobId, `${date} ${str(formData, "start")}`);
+  if (ticketId) revalidatePath(`/app/tickets/${ticketId}`);
   await audit({ email: ctx.email, companyId: ctx.companyId, action: `Visit ${visitId ? "changed" : "booked"} ${date} ${str(formData, "start")}${conflicts.length ? " (double booking accepted)" : ""}`, result: "Allowed", reason: conflicts.length ? reason : undefined });
   refresh(id, jobId);
   redirect(`/app/schedule/visit/${id}?message=${encodeURIComponent(visitId ? "Visit saved." : "Visit booked.")}`);
@@ -233,7 +244,7 @@ export async function rescheduleVisit(formData: FormData) {
   const { data: nv, error } = await ctx.supabase
     .from("site_visits")
     .insert({
-      company_id: ctx.companyId, job_id: v.job_id, starts_at: startsAt, ends_at: endsAt, visit_type: v.visit_type, priority: v.priority,
+      company_id: ctx.companyId, job_id: v.job_id, ticket_id: v.ticket_id ?? null, starts_at: startsAt, ends_at: endsAt, visit_type: v.visit_type, priority: v.priority,
       status: "Scheduled", notes: v.notes, conflict_reason: conflicts.length ? reason : null, created_by_email: ctx.email, created_by_name: actorName(ctx),
     })
     .select("id")

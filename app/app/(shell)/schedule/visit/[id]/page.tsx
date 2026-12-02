@@ -18,7 +18,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   if (!ctx.can("jobs", "view")) notFound();
   const { data } = await ctx.supabase
     .from("site_visits")
-    .select("*, jobs(id, jc_number, title, job_type, sites(name, address)), visit_technicians(user_id, name, email)")
+    .select("*, jobs(id, jc_number, title, job_type, sites(name, address)), tickets(id, ticket_ref, subject), visit_technicians(user_id, name, email)")
     .eq("id", id)
     .eq("company_id", ctx.companyId)
     .maybeSingle();
@@ -27,6 +27,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   const one = (x: any) => (Array.isArray(x) ? x[0] : x);
   const job = one(v.jobs);
   const site = one(job?.sites);
+  const ticket = one(v.tickets);
   const techs = (v.visit_technicians ?? []) as any[];
   const canEdit = ctx.can("jobs", "edit");
   const live = !["Completed", "Cancelled", "Rescheduled"].includes(v.status);
@@ -37,7 +38,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
 
   return (
     <div className="stack">
-      <p className="small"><Link href={`/app/schedule?view=day&date=${start.date}`}>← Schedule</Link>{job && <> · <Link href={`/app/schedule/jobs/${job.id}`}>Job card {job.jc_number}</Link></>}</p>
+      <p className="small"><Link href={`/app/schedule?view=day&date=${start.date}`}>← Schedule</Link>{job && <> · <Link href={`/app/schedule/jobs/${job.id}`}>Job card {job.jc_number}</Link></>}{ticket && <> · <Link href={`/app/tickets/${ticket.id}`}>Ticket {ticket.ticket_ref}</Link></>}</p>
       <div className="pagehead">
         <div>
           <p className="label">Site visit · {v.visit_type}</p>

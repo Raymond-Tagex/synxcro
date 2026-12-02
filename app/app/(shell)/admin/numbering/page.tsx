@@ -7,10 +7,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { saveNumbering } from "../actions";
 
 export const metadata = { title: "Numbering" };
-const TYPES: DocType[] = ["SR", "PS", "DN", "JC", "SRN", "BOM"];
+const TYPES: DocType[] = ["SR", "PS", "DN", "JC", "SRN", "BOM", "TKT"];
 const example = (t: DocType, n: number) => {
   const d = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Johannesburg" });
-  return t === "DN" ? `DN-${d.replace(/-/g, "")}-${String(n).padStart(3, "0")}` : `${t}-${d.slice(0, 4)}-${String(n).padStart(5, "0")}`;
+  if (t === "DN") return `DN-${d.replace(/-/g, "")}-${String(n).padStart(3, "0")}`;
+  return `${t}-${d.slice(0, 4)}-${String(n).padStart(t === "TKT" ? 4 : 5, "0")}`;
 };
 
 export default async function NumberingPage({ searchParams }: { searchParams: Promise<{ message?: string }> }) {
@@ -38,7 +39,7 @@ export default async function NumberingPage({ searchParams }: { searchParams: Pr
           const c = last(t);
           return (
             <div key={t} className="grid cols-2" style={{ alignItems: "end" }}>
-              <label className="field"><span>{DOC_LABELS[t]}: start at</span><input name={`start_${t}`} type="number" min={1} max={t === "DN" ? 999 : 99999} defaultValue={start(t)} /></label>
+              <label className="field"><span>{DOC_LABELS[t]}: start at</span><input name={`start_${t}`} type="number" min={1} max={t === "DN" ? 999 : t === "TKT" ? 9999 : 99999} defaultValue={start(t)} /></label>
               <p className="small muted">First number: {example(t, start(t))}{c ? ` · last issued: ${t === "DN" ? `DN-${c.period}-${String(c.last_value).padStart(3, "0")}` : `${t}-${c.period}-${String(c.last_value).padStart(5, "0")}`}` : ""}</p>
             </div>
           );

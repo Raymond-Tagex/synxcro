@@ -9,6 +9,9 @@ type Person = { user_id: string; name: string; role: string };
 export type VisitDefaults = {
   visitId?: string;
   jobId?: string;
+  /** Booked for a service ticket: its id and how to name it. */
+  ticketId?: string;
+  ticketLabel?: string;
   date: string;
   start: string;
   end: string;
@@ -58,6 +61,12 @@ export function VisitForm({
   return (
     <form action={action} className="stack">
       {editing && <input type="hidden" name="visit_id" value={defaults.visitId} />}
+      {!editing && defaults.ticketId && (
+        <>
+          <input type="hidden" name="ticket_id" value={defaults.ticketId} />
+          <p className="notice" style={{ margin: 0 }}>For ticket <strong>{defaults.ticketLabel}</strong>. Booking moves the ticket to Visit Scheduled.</p>
+        </>
+      )}
       {state.error && (
         <div className="notice" role="alert">
           <strong>{state.error}</strong>

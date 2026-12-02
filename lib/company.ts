@@ -26,6 +26,7 @@ export const MODULE_KEYS = {
   suppliers: "suppliers",
   stock_screen: "stock_screen",
   costing: "project_costing",
+  tickets: "tickets",
 } as const;
 export type Area = keyof typeof MODULE_KEYS;
 
@@ -40,6 +41,10 @@ const FIELD_NAMES: Record<string, Record<string, string[]>> = {
   delivery_notes: {
     driver: ["Vehicle / Driver", "Driver", "Driver Name"],
     notes: ["Notes"],
+  },
+  tickets: {
+    cost_recoverable: ["Cost Recoverable"],
+    cost: ["Ticket Cost", "Cost Recoverable"],
   },
   site_visits: {
     crew: ["Technician", "Technicians", "Assigned To", "Crew"],

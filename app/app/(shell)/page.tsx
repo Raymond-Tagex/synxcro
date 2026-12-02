@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { DocStatus } from "@/components/DocStatus";
 import { getContext, todayISO, formatDate } from "@/lib/company";
+import { OPEN_TICKET_STATUSES } from "@/lib/om/tickets";
 import { PRIORITY_TONE, VISIT_TONE, sastDayBounds, sastTime } from "@/lib/om/visits";
 
 export const metadata = { title: "Today" };
@@ -10,7 +11,7 @@ export default async function Today() {
   const today = todayISO();
   const day = sastDayBounds(today);
 
-  const [jobs, deliveries, openDeliveries] = await Promise.all([
+  const [jobs, deliveries, openDeliveries, openTickets] = await Promise.all([
     // Visits on site today (row-level security shows a technician with "Assigned Only" just their own).
     supabase
       .from("site_visits")
@@ -22,6 +23,9 @@ export default async function Today() {
       .order("starts_at"),
     supabase.from("deliveries").select("id, dn_number, reference, status, driver, site_name, sites(name)").eq("planned_date", today).order("created_at"),
     supabase.from("deliveries").select("id", { count: "exact", head: true }).in("status", ["Ready for Delivery", "Out for Delivery"]),
+    can("tickets", "view")
+      ? supabase.from("tickets").select("id", { count: "exact", head: true }).eq("company_id", companyId).in("status", OPEN_TICKET_STATUSES)
+      : Promise.resolve({ count: null }),
   ]);
 
   const visitRows = (jobs.data ?? []) as any[];
@@ -46,6 +50,9 @@ export default async function Today() {
         <div className="card stat"><p className="label">Site visits today</p><p className="value num">{visitRows.length}</p></div>
         <div className="card stat"><p className="label">Deliveries today</p><p className="value num">{deliveryRows.length}</p></div>
         <div className="card stat"><p className="label">Deliveries not signed off</p><p className="value num">{openDeliveries.count ?? 0}</p></div>
+        {openTickets.count !== null && (
+          <Link href="/app/tickets" className="card stat" style={{ color: "inherit", textDecoration: "none" }}><p className="label">Open service tickets</p><p className="value num">{openTickets.count}</p></Link>
+        )}
       </div>
 
       <div className="grid cols-2">

@@ -150,10 +150,25 @@ Follows `C:\Projects\om-jc-logistics` (reference only). A job card (`jobs`) is t
 - 0018 moves every job with a `scheduled_date` to one visit (start time or 08:00, two hours). `jobs.scheduled_date`,
   `start_time` and `crew` are no longer edited; costing still reads `scheduled_date` for sorting.
 
+## O&M phase 2: service tickets (migration `0019_tickets.sql`)
+Follows `om-jc-logistics` (mod-scheduler.js TK, guards.js). A ticket is one reported fault: one job card has many
+tickets, one ticket has many visits (`site_visits.ticket_id`). Numbered TKT-2026-0001 by `next_doc_number('TKT')`.
+- Statuses, categories and channels as in Tagex (`lib/om/tickets.ts`). Monitoring needs who and an end date that has not
+  passed; Resolved / Monitoring / Closed need the resolution; Cancelled needs a reason (checked in the action and by
+  table constraints). Monitoring past its end date is flagged red. Never deleted.
+- Booking a visit from a ticket (`/app/schedule/visit/new?ticket=`) moves it to Visit Scheduled (Second Visit Required
+  -> Second Visit Scheduled) and attaches the visit's job card if the ticket had none (`lib/om/ticket-log.ts`).
+- History in `ticket_events` (logged, status, notes, visits, details), written and never edited.
+- Money: `ticket_costs` (cost recoverable, cost) behind `ticket_cost_can`: hidden when the access level denies
+  "Cost Recoverable" on tickets, and from the plain field role. The history says only that the cost changed.
+- Pages: `/app/tickets` (Operations -> Tickets), `/app/tickets/new`, `/app/tickets/[id]`, print `/print/ticket/[id]`;
+  tickets listed on the job card page; open tickets on the Dashboard.
+- Not yet: spares on a ticket (Tagex requests parts from the stock list on a ticket or visit).
+
 ## Not built yet (next, in this order)
-1. O&M phase 2: tickets (fault reports that become job cards).
-2. O&M phase 3: site information (equipment, documents per site).
-3. O&M phase 4: O&M dashboard and reports.
+1. O&M phase 3: site information (equipment, documents per site).
+2. O&M phase 4: O&M dashboard and reports (ticket list and service ticket report).
+3. Spares on tickets and visits.
 4. Billing (Paystack).
 
 ## Verified on the live site (30 Nov 2026)

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { JOB_TYPES, Status } from "@/components/Status";
 import { SubmitButton } from "@/components/SubmitButton";
 import { getContext } from "@/lib/company";
+import { TICKET_TONE } from "@/lib/om/tickets";
 import { PRIORITY_TONE, VISIT_TONE, sastDate, sastTime } from "@/lib/om/visits";
 import { setJobStatus } from "../../actions";
 
@@ -31,6 +32,11 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const one = (x: any) => (Array.isArray(x) ? x[0] : x);
   const site = one(j.sites);
   const visits = ((j.site_visits ?? []) as any[]).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const canTickets = ctx.can("tickets", "view");
+  const { data: ticketRows } = canTickets
+    ? await ctx.supabase.from("tickets").select("id, ticket_ref, subject, category, status").eq("job_id", j.id).eq("company_id", ctx.companyId).order("created_at", { ascending: false })
+    : { data: [] };
+  const tickets = (ticketRows ?? []) as any[];
 
   return (
     <div className="stack">
@@ -70,6 +76,33 @@ export default async function JobPage({ params, searchParams }: { params: Promis
           </table>
         </div>
       </section>
+
+      {canTickets && (
+        <section className="stack">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <h2>Service tickets</h2>
+            {ctx.can("tickets", "create") && <Link className="btn ghost small" href={`/app/tickets/new?job=${j.id}`}>Log a ticket</Link>}
+          </div>
+          {tickets.length === 0 ? (
+            <p className="muted small">No tickets on this job card.</p>
+          ) : (
+            <div className="tablewrap">
+              <table className="list">
+                <thead><tr><th>Ticket</th><th>Category</th><th>Status</th></tr></thead>
+                <tbody>
+                  {tickets.map((t) => (
+                    <tr key={t.id}>
+                      <td><Link href={`/app/tickets/${t.id}`}><strong>{t.ticket_ref}</strong></Link><div className="small muted">{t.subject}</div></td>
+                      <td className="small">{t.category}</td>
+                      <td><span className={`pill ${TICKET_TONE[t.status] ?? ""}`}>{t.status}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       {ctx.can("jobs", "edit") && (NEXT[j.status] ?? []).length > 0 && (
         <div className="row">

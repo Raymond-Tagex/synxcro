@@ -243,9 +243,10 @@ export async function saveLevelJson(formData: FormData) {
 export async function saveNumbering(formData: FormData) {
   const ctx = await requireAdmin();
   const admin = createAdminClient();
-  for (const t of ["SR", "PS", "DN", "JC", "SRN", "BOM"]) {
+  for (const t of ["SR", "PS", "DN", "JC", "SRN", "BOM", "TKT"]) {
     const v = Number(str(formData, `start_${t}`));
-    if (!Number.isInteger(v) || v < 1 || v > (t === "DN" ? 999 : 99999)) back("/app/admin/numbering", `${t}: enter a whole number from 1 to ${t === "DN" ? 999 : 99999}.`);
+    const max = t === "DN" ? 999 : t === "TKT" ? 9999 : 99999;
+    if (!Number.isInteger(v) || v < 1 || v > max) back("/app/admin/numbering", `${t}: enter a whole number from 1 to ${max}.`);
     await admin.from("doc_number_settings").upsert({ company_id: ctx.companyId, doc_type: t, start_at: v, updated_at: new Date().toISOString() });
   }
   await audit({ email: ctx.email, companyId: ctx.companyId, action: "Admin: numbering changed", result: "Allowed" });
