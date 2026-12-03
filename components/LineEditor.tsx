@@ -22,7 +22,7 @@ type Hit = { id: string; code: string; name: string; unit: string | null; curren
  * Builds the lines of a stock request: look items up on the stock list, add free-text lines,
  * or paste a list. Submits them as JSON in a hidden "lines" field; the server checks every line.
  */
-export function LineEditor({ initial = [] }: { initial?: EditorLine[] }) {
+export function LineEditor({ initial = [], searchUrl = "/api/stock/search" }: { initial?: EditorLine[]; searchUrl?: string }) {
   const [lines, setLines] = useState<EditorLine[]>(initial);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
@@ -39,7 +39,7 @@ export function LineEditor({ initial = [] }: { initial?: EditorLine[] }) {
     timer.current = setTimeout(async () => {
       setBusy(true);
       try {
-        const res = await fetch(`/api/stock/search?q=${encodeURIComponent(q.trim())}`);
+        const res = await fetch(`${searchUrl}${searchUrl.includes("?") ? "&" : "?"}q=${encodeURIComponent(q.trim())}`);
         const data = await res.json();
         setHits(data.items ?? []);
       } catch {
@@ -48,7 +48,7 @@ export function LineEditor({ initial = [] }: { initial?: EditorLine[] }) {
         setBusy(false);
       }
     }, 250);
-  }, [q]);
+  }, [q, searchUrl]);
 
   const update = (i: number, patch: Partial<EditorLine>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const add = (h: Hit) => {

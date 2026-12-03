@@ -150,7 +150,7 @@ export async function saveVisit(_prev: VisitFormState, formData: FormData): Prom
     const { error } = await ctx.supabase.from("visit_technicians").insert(add.map((t) => ({ visit_id: id, company_id: ctx.companyId, user_id: t.user_id, name: t.name, email: t.email })));
     if (error) return { error: `The visit was saved but its technicians were not: ${error.message}` };
   }
-  if (ticketId && status !== "Draft") await ticketVisitBooked(ctx, ticketId, jobId, `${date} ${str(formData, "start")}`);
+  if (ticketId && status !== "Draft") await ticketVisitBooked(ctx, ticketId, jobId, `${date} ${str(formData, "start")}`, id);
   if (ticketId) revalidatePath(`/app/tickets/${ticketId}`);
   await audit({ email: ctx.email, companyId: ctx.companyId, action: `Visit ${visitId ? "changed" : "booked"} ${date} ${str(formData, "start")}${conflicts.length ? " (double booking accepted)" : ""}`, result: "Allowed", reason: conflicts.length ? reason : undefined });
   refresh(id, jobId);

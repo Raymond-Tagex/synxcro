@@ -5,48 +5,12 @@ import { notFound, redirect } from "next/navigation";
 import { getContext, type Context } from "@/lib/company";
 import { nextNumber } from "@/lib/numbers";
 import { audit } from "@/lib/tagex/session";
+import { cleanLines } from "@/lib/warehouse/lines";
 import { actorName, appendNote, entered, makeSlip, settleRequest, stamp } from "@/lib/warehouse/slips";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const back = (path: string, text: string) => redirect(`${path}${path.includes("?") ? "&" : "?"}message=${encodeURIComponent(text)}`);
 const OPEN_FOR_COUNTS = ["Requested", "Part Picked"];
-
-type InLine = { stock_item_id: string | null; code: string; description: string; unit: string; qty: string };
-
-/** Checks and matches lines from the editor: stock list items by id; typed or pasted ones by code, then by name. */
-async function cleanLines(ctx: Context, raw: string) {
-  let input: InLine[] = [];
-  try {
-    input = JSON.parse(raw || "[]");
-  } catch {
-    return { error: "The lines could not be read. Please try again." };
-  }
-  const out: { stock_item_id: string | null; code: string | null; description: string; unit: string | null; qty_required: number }[] = [];
-  for (const [i, l] of input.entries()) {
-    const qty = Number(String(l.qty ?? "").replace(",", "."));
-    if (!Number.isFinite(qty) || qty <= 0) return { error: `Line ${i + 1}: enter a quantity above 0.` };
-    let item: any = null;
-    if (l.stock_item_id) {
-      item = (await ctx.supabase.from("stock_items").select("id, code, name, unit").eq("id", l.stock_item_id).maybeSingle()).data;
-    } else {
-      const text = (l.code || l.description || "").trim();
-      if (text) {
-        item = (await ctx.supabase.from("stock_items").select("id, code, name, unit").ilike("code", text.replace(/[%_]/g, "")).limit(1).maybeSingle()).data
-          ?? (await ctx.supabase.from("stock_items").select("id, code, name, unit").ilike("name", text.replace(/[%_]/g, "")).limit(1).maybeSingle()).data;
-      }
-    }
-    const description = (item?.name ?? l.description ?? "").trim() || (l.code ?? "").trim();
-    if (!description) return { error: `Line ${i + 1}: describe the item or pick it from the stock list.` };
-    out.push({
-      stock_item_id: item?.id ?? null,
-      code: item?.code ?? ((l.code ?? "").trim() || null),
-      description,
-      unit: (l.unit ?? "").trim() || item?.unit || null,
-      qty_required: qty,
-    });
-  }
-  return { lines: out };
-}
 
 async function load(ctx: Context, id: string) {
   const { data: req } = await ctx.supabase.from("stock_requests").select("*").eq("id", id).eq("company_id", ctx.companyId).maybeSingle();

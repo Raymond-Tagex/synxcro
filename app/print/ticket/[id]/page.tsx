@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/PrintButton";
 import { Wordmark } from "@/components/Wordmark";
 import { getContext } from "@/lib/company";
+import { loadSpares, spareState } from "@/lib/om/spares";
 import { sastDate, sastTime } from "@/lib/om/visits";
 
 export const metadata = { title: "Service ticket" };
@@ -41,6 +42,7 @@ export default async function TicketForm({ params, searchParams }: { params: Pro
     ? await ctx.supabase.from("ticket_events").select("id, kind, text, by_name, created_at").eq("ticket_id", id).eq("company_id", ctx.companyId).neq("kind", "Cost").order("created_at")
     : { data: [] };
   const events = (eventRows ?? []) as any[];
+  const spares = (await loadSpares(ctx, id)).filter((x) => report || !x.removed);
   const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", dateStyle: "medium", timeStyle: "short" }) : "—");
 
   return (
@@ -97,6 +99,29 @@ export default async function TicketForm({ params, searchParams }: { params: Pro
             </tbody>
           </table>
         </div>
+
+        {spares.length > 0 && (
+          <div className="tablewrap" style={{ marginTop: 12 }}>
+            <table>
+              <thead><tr><th>Code</th><th>Spare</th><th>Asked</th><th>Issued</th><th>Fitted</th><th>Status</th></tr></thead>
+              <tbody>
+                {spares.map((x) => {
+                  const st = spareState(x);
+                  return (
+                    <tr key={x.id}>
+                      <td>{x.code ?? "—"}</td>
+                      <td style={{ overflowWrap: "anywhere" }}>{x.description}</td>
+                      <td>{x.qty_requested}{x.unit ? ` ${x.unit}` : ""}</td>
+                      <td>{x.slip?.locked && x.slip.status !== "Cancelled" ? x.slip.qty_picked ?? 0 : ""}</td>
+                      <td>{x.qty_fitted ?? ""}</td>
+                      <td>{st.word}{st.detail ? ` · ${st.detail}` : ""}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         {report && (
           <div className="tablewrap" style={{ marginTop: 12 }}>

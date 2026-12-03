@@ -4,6 +4,7 @@ import { DocStatus } from "@/components/DocStatus";
 import { LineEditor } from "@/components/LineEditor";
 import { SubmitButton } from "@/components/SubmitButton";
 import { getContext } from "@/lib/company";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { COUNTED_REQUEST } from "@/lib/warehouse/bom";
 import { buildBom } from "../../bom/actions";
 import {
@@ -39,6 +40,10 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
   const partReady = L.filter((l) => !l.picking_slip_id && has(l.qty_found) && Number(l.qty_found) > 0).length;
   const open = r.status === "Requested" && L.every((l) => !has(l.qty_found) && !l.picking_slip_id);
   const admin = ctx.canManageUsers;
+  // Raised from a service ticket's spares (0022): name the ticket. Read with the service client, filtered by company.
+  const { data: fromTicket } = r.ticket_id
+    ? await createAdminClient().from("tickets").select("id, ticket_ref").eq("id", r.ticket_id).eq("company_id", ctx.companyId).maybeSingle()
+    : { data: null };
   const fact = (k: string, v: any) => (v ? <div><span className="label">{k}</span><div>{v}</div></div> : null);
   // Its BOM, or the button to build one once the warehouse has counted it.
   const { data: bomRow } = ctx.can("boms", "view")
@@ -73,6 +78,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
         {fact("Site", r.request_site ?? one(r.sites)?.name)}
         {fact("Client", client?.name)}
         {fact("Job card", job ? `${job.jc_number ?? ""} ${job.title}`.trim() : null)}
+        {fact("Service ticket", fromTicket ? (ctx.can("tickets", "view") ? <Link href={`/app/tickets/${fromTicket.id}#spares`}>{fromTicket.ticket_ref}</Link> : fromTicket.ticket_ref) : null)}
         {fact("Requested by", r.requested_by)}
         {fact("Requested", new Date(r.requested_at).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg" }))}
         {fact("Needed by", r.required_by)}

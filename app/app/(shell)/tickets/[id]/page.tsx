@@ -7,6 +7,7 @@ import { companyPeople } from "@/lib/om/people";
 import { warrantyState } from "@/lib/om/site-info";
 import { TICKET_STATUSES, TICKET_TONE, monitoringOverdue, saToday } from "@/lib/om/tickets";
 import { PRIORITY_TONE, VISIT_TONE, sastDate, sastTime } from "@/lib/om/visits";
+import { Spares } from "./Spares";
 import { addTicketNote, assignTicket, saveTicketCost, saveTicketDetails, setTicketStatus } from "../actions";
 
 export const metadata = { title: "Ticket" };
@@ -119,6 +120,8 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
           </table>
         </div>
       </section>
+
+      <Spares ctx={ctx} ticketId={t.id} live={live} visits={visits} />
 
       {canEdit && t.status !== "Cancelled" && (
         <form action={setTicketStatus} className="card form">

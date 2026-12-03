@@ -4,6 +4,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { VisitForm } from "@/components/VisitForm";
 import { getContext } from "@/lib/company";
 import { companyPeople } from "@/lib/om/people";
+import { loadSpares, spareState } from "@/lib/om/spares";
 import { NEXT_STEPS, PRIORITY_TONE, VISIT_TONE, sastDate, sastTime, type VisitStatus } from "@/lib/om/visits";
 import { cancelVisit, completeVisit, rescheduleVisit, setVisitStatus } from "../../visit-actions";
 
@@ -35,6 +36,8 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   const people = canEdit && live ? await companyPeople(ctx) : [];
   const start = { date: sastDate(v.starts_at), time: sastTime(v.starts_at) };
   const end = { date: sastDate(v.ends_at), time: sastTime(v.ends_at) };
+  // The parts this trip takes (asked for on its ticket), with where each is in the warehouse.
+  const spares = ticket && ctx.can("tickets", "view") ? (await loadSpares(ctx, ticket.id)).filter((x) => x.visit_id === v.id && !x.removed) : [];
 
   return (
     <div className="stack">
@@ -66,6 +69,22 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
         {v.work_done && <p style={{ whiteSpace: "pre-line", margin: 0 }}><strong>Found and done:</strong> {v.work_done}</p>}
         {v.cancel_reason && <p className="small" style={{ margin: 0 }}><strong>{v.status === "Rescheduled" ? "Rescheduled" : "Cancelled"}:</strong> {v.cancel_reason}</p>}
       </section>
+
+      {spares.length > 0 && (
+        <section className="card stack" style={{ gap: 6 }}>
+          <h3>Spares to take</h3>
+          {spares.map((x) => {
+            const st = spareState(x);
+            return (
+              <div key={x.id} className="row small" style={{ justifyContent: "space-between", gap: 8 }}>
+                <span>{x.qty_requested}{x.unit ? ` ${x.unit}` : ""} × {x.code ? <strong>{x.code} </strong> : null}{x.description}</span>
+                <span><span className={`pill ${st.tone}`}>{st.word}</span>{st.detail ? <span className="muted"> {st.detail}</span> : null}</span>
+              </div>
+            );
+          })}
+          <p className="small muted" style={{ margin: 0 }}>Record what was fitted on <Link href={`/app/tickets/${ticket.id}#spares`}>the ticket</Link>.</p>
+        </section>
+      )}
 
       {canEdit && live && (
         <section className="stack">

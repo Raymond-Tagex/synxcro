@@ -202,9 +202,24 @@ Follows `om-jc-logistics` (mod-siteinfo.js). The permanent profile of a site and
 - Service ticket report (Tagex ticketreport.js): `/print/ticket/[id]?report=1` adds every visit with its status (cancelled
   too), the activity log (cost entries left out) and the resolution, monitoring and closing dates. "Full report" on the ticket.
 
+## Spares on tickets and visits (migration `0022_ticket_spares.sql`)
+- `ticket_spares`: one line per part asked for on a ticket (stock list item or typed), optionally on a visit. Governed by
+  the tickets permission, as in Tagex. Taken off with a reason, never deleted. `ticket_events` gains the kind "Spares".
+- Asking for spares (ticket page, "Ask for spares") moves a ticket that is being worked or monitored to Awaiting Spares.
+  Spares asked for before any visit go with the next visit booked (`ticketVisitBooked` adopts them, and the ticket then
+  waits in Awaiting Spares), as Tagex does.
+- "Send N to the warehouse" raises one ordinary stock request (SR, `stock_requests.ticket_id` set) on the ticket's job card
+  and site, needed by the first visit's date, Urgent for High/Urgent tickets. Needs `requests:create`. Each spare points at
+  its request line (server-owned write). Where a part is (With warehouse, Being picked, Issued N on PS-..., Not supplied,
+  Request cancelled) is read live from the SR and picking slip with the service client, so technicians see it without the
+  warehouse pages. This closes the Tagex gap where nobody could fill "Qty Issued".
+- The technician records what was fitted (0 is an answer). The visit page lists its "Spares to take"; the ticket form and
+  the service ticket report print a Spares table; the SR page names its ticket.
+- Technicians who cannot open the stock list can still search it for spares: `/api/stock/search?for=tickets` (tickets
+  create/edit, service client, company filter). `cleanLines` moved to `lib/warehouse/lines.ts` and is shared.
+
 ## Not built yet (next, in this order)
-1. Spares on tickets and visits.
-2. Billing (Paystack).
+1. Billing (Paystack).
 
 ## Verified on the live site (30 Nov 2026)
 The SR -> PS -> DN chain was clicked through end to end on synxcro.vercel.app (SR-2026-50001, PS-2026-50001, DN-20261130-501 are
