@@ -5,6 +5,25 @@ import { MODULES, getContext } from "@/lib/company";
 import { signOut } from "@/app/login/actions";
 import { SubmitButton } from "@/components/SubmitButton";
 
+/** The subscription warning: last 7 days, grace, then read-only. Always words, never colour alone. */
+function BillingBanner({ ctx }: { ctx: Awaited<ReturnType<typeof getContext>> }) {
+  const b = ctx.billing;
+  if (!["due_soon", "grace", "read_only"].includes(b.phase)) return null;
+  const what = b.inTrial ? "The free period" : "The subscription";
+  const text =
+    b.phase === "due_soon"
+      ? `${what} ends ${b.daysLeft === 0 ? "today" : `in ${b.daysLeft} day${b.daysLeft === 1 ? "" : "s"} (${b.endsOn})`}.`
+      : b.phase === "grace"
+        ? `${what} ended on ${b.endsOn}. SYNxCRO turns read-only on ${b.readOnlyFrom} unless it is paid.`
+        : `SYNxCRO is read-only: ${b.inTrial ? "the free period" : "the subscription"} ended${b.endsOn ? ` on ${b.endsOn}` : ""}. You can view, print and export; nothing can be added or changed until it is paid.`;
+  return (
+    <p className={`notice${b.phase === "due_soon" ? "" : " error"}`} role="status" style={{ marginBottom: 16 }}>
+      <strong>{b.phase === "due_soon" ? "Payment due soon" : b.phase === "grace" ? "Payment overdue" : "Read-only"}.</strong> {text}{" "}
+      {ctx.billingAdmin ? <Link href="/app/billing">Pay now</Link> : "Ask your owner or Admin to pay."}
+    </p>
+  );
+}
+
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getContext();
   // A module from MODULES, or nothing when the person's access level cannot view it.
@@ -49,6 +68,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
       items: [
         { href: "/app/team", label: "Team", ready: true },
         ...page(ctx.canManageUsers, "/app/admin", "Admin"),
+        ...page(ctx.billingAdmin, "/app/billing", "Billing"),
         { href: "/app/account", label: "My account", ready: true },
       ],
     },
@@ -70,7 +90,10 @@ export default async function ShellLayout({ children }: { children: React.ReactN
           </form>
         </div>
       </aside>
-      <main className="main on-light">{children}</main>
+      <main className="main on-light">
+        <BillingBanner ctx={ctx} />
+        {children}
+      </main>
     </div>
   );
 }

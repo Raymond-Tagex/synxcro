@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { billingState, type BillingRow, type BillingState } from "@/lib/billing/plans";
 import { createClient } from "@/lib/supabase/server";
 import type { Op, Permissions } from "@/lib/tagex/permissions";
 
@@ -66,6 +67,10 @@ export type Context = {
   source: "synxcro" | "tagex_iam" | "directory";
   canManageUsers: boolean;
   can: (area: Area, op: Op) => boolean;
+  /** The owner, or an Admin who manages users: sees billing and pays. */
+  billingAdmin: boolean;
+  /** Where the company stands with billing; "read_only" turns every create/edit/delete off (as the database does). */
+  billing: BillingState & { row: BillingRow | null };
   /** True when this role may not read the given SYNxCRO column of the area. */
   hidden: (area: Area, column: string) => boolean;
 };
@@ -140,6 +145,9 @@ export async function getContext(): Promise<Context> {
   const company = (Array.isArray(raw) ? raw[0] : raw) as { name: string; modules: string[] } | null;
   const role = membership.role as Role;
   const permissions = (membership.permissions ?? null) as Permissions | null;
+  const { data: billingRow } = await supabase.from("company_billing").select("*").eq("company_id", membership.company_id).maybeSingle();
+  const billing = { ...billingState((billingRow as BillingRow | null) ?? null, todayISO()), row: (billingRow as BillingRow | null) ?? null };
+  const baseCan = buildCan(role, permissions);
 
   return {
     supabase,
@@ -153,7 +161,9 @@ export async function getContext(): Promise<Context> {
     fullName: (membership.full_name as string | null) ?? null,
     source: membership.source === "tagex_iam" || membership.source === "directory" ? membership.source : "synxcro",
     canManageUsers: membership.permissions ? membership.can_manage_users === true : role === "owner" || role === "office",
-    can: buildCan(role, permissions),
+    can: (area: Area, op: Op) => (billing.phase === "read_only" && op !== "view" ? false : baseCan(area, op)),
+    billingAdmin: role === "owner" || membership.can_manage_users === true,
+    billing,
     hidden: buildHidden(permissions),
   };
 }

@@ -218,8 +218,32 @@ Follows `om-jc-logistics` (mod-siteinfo.js). The permanent profile of a site and
 - Technicians who cannot open the stock list can still search it for spares: `/api/stock/search?for=tickets` (tickets
   create/edit, service client, company filter). `cleanLines` moved to `lib/warehouse/lines.ts` and is shared.
 
+## Billing with Paystack (migration `0023_billing.sql`)
+- Prices are code: `lib/billing/plans.ts` (commercial plan: Starter R2,500, Pro R6,500, Enterprise R15,000 a month excl.
+  VAT; annual = 12 months for 10; VAT 15% added; extra users R150, invoiced by hand). Pure functions, tested.
+- `company_billing` (one row per company: plan, interval, trial_ends, paid_until, complimentary, discount) and
+  `billing_payments` (every attempt, with period bought). Members read billing (for the banner); payments only
+  `billing_admin` (owner or a user manager). Only the service role writes either.
+- New companies get a 14-day trial (trigger). Existing companies got a 14-day trial and a plan by head count. Tagex:
+  free until 29 Dec 2026, then 50% off until 29 Dec 2027 (founding customer).
+- Paid up to max(trial_ends, paid_until). Banner from 7 days before; 7 days' grace; then READ-ONLY: `billing_locked()`
+  makes `can_do` and `can_edit` refuse every write in the database, and `getContext().can` refuses create/edit/delete in
+  the app. Viewing, printing and export keep working. Payment and billing pages still work.
+- `companies.plan` and `companies.modules` can no longer be changed by signed-in users (trigger); only the server.
+- Pay: `/app/billing` (owner / Admin). The server prices it, records a pending payment, sends the payer to Paystack.
+  It counts only after `verifyAndApply` re-reads the transaction from Paystack (amount and currency must match), from
+  the webhook `/api/billing/paystack` (HMAC SHA-512 signature) or the return page. A payment adds time from the end of
+  the current paid period, once (claimed atomically from pending).
+- To switch on: put the Paystack secret key in Vercel as `PAYSTACK_SECRET_KEY` (test key first), and set the webhook URL
+  in Paystack to `https://synxcro.vercel.app/api/billing/paystack`. Without the key the page shows prices and says to pay
+  by EFT.
+- By hand (SQL editor), e.g. after an EFT: `update company_billing set paid_until = '2027-01-31' where company_id = '…';`
+  Complimentary: `set complimentary = true`. Discount: `set discount_pct = 50, discount_until = '…', discount_note = '…'`.
+- Known gaps: no automatic recurring charge (each period is paid by hand from the Billing page); no PDF invoice yet;
+  money pages on plain roles (`costing_can` without Access Levels) are not locked.
+
 ## Not built yet (next, in this order)
-1. Billing (Paystack).
+1. Billing follow-ups: invoice PDF, automatic monthly charge (Paystack authorization or subscriptions), reminder emails.
 
 ## Verified on the live site (30 Nov 2026)
 The SR -> PS -> DN chain was clicked through end to end on synxcro.vercel.app (SR-2026-50001, PS-2026-50001, DN-20261130-501 are

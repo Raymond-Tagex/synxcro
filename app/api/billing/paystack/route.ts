@@ -1,0 +1,23 @@
+import { NextResponse } from "next/server";
+import { signatureOk, verifyAndApply } from "@/lib/billing/paystack";
+
+/**
+ * Paystack webhook (set in the Paystack dashboard: https://synxcro.vercel.app/api/billing/paystack). The signature is
+ * checked, and even then the payment is re-read from Paystack before it counts. Always answers 200 to a signed call
+ * so Paystack does not keep retrying one we have already handled.
+ */
+export async function POST(req: Request) {
+  const raw = await req.text();
+  if (!signatureOk(raw, req.headers.get("x-paystack-signature"))) return new NextResponse("Bad signature", { status: 401 });
+  let event: any = null;
+  try {
+    event = JSON.parse(raw);
+  } catch {
+    return new NextResponse("ok");
+  }
+  const reference = event?.data?.reference;
+  if (typeof reference === "string" && reference.startsWith("SYNX-") && ["charge.success", "charge.failed"].includes(event?.event)) {
+    await verifyAndApply(reference).catch(() => null);
+  }
+  return new NextResponse("ok");
+}
