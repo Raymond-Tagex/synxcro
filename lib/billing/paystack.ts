@@ -74,7 +74,8 @@ export async function verifyAndApply(reference: string): Promise<{ status: strin
   // Claim the payment first: only one caller (webhook or return page) moves it from pending, so time is added once.
   const { data: claimed } = await admin
     .from("billing_payments")
-    .update({ status: "success", paystack_id: tx.id ?? null, channel: tx.channel ?? null, paid_at: tx.paid_at ?? new Date().toISOString(), gateway_message: tx.gateway_response ?? null, period_from: period.from, period_to: period.to })
+    // A Paystack test-key payment moves no money: say so on the record, so it is never mistaken for a real one.
+    .update({ status: "success", paystack_id: tx.id ?? null, channel: tx.channel ?? null, paid_at: tx.paid_at ?? new Date().toISOString(), gateway_message: `${tx.domain === "test" ? "Paystack TEST mode: no money moved. " : ""}${tx.gateway_response ?? ""}`.trim() || null, period_from: period.from, period_to: period.to })
     .eq("id", pay.id)
     .in("status", ["pending", "failed", "abandoned"])
     .select("id");

@@ -48,6 +48,7 @@ h3 { font-size: 18px; }
 .side { background: var(--night); color: #EEF1EA; padding: 24px 16px; display: flex; flex-direction: column; gap: 24px; }
 .brand { display: flex; align-items: center; gap: 10px; color: #EEF1EA; text-decoration: none; font-size: 22px; }
 .brand img { width: 32px; height: 32px; }
+.appversion { margin: -4px 0 8px 42px; font-size: 11px; color: #9AA3B5; letter-spacing: .02em; }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav a { color: #C9D2DD; text-decoration: none; padding: 10px 12px; border-radius: var(--radius-md); display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
 .nav a:hover { background: var(--night-2); color: #fff; }

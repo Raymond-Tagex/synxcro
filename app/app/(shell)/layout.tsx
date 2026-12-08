@@ -80,6 +80,9 @@ export default async function ShellLayout({ children }: { children: React.ReactN
           <img src="/mark.svg" alt="" width={32} height={32} />
           <Wordmark />
         </Link>
+        <p className="appversion" title={`Commit ${process.env.NEXT_PUBLIC_APP_COMMIT}, built ${process.env.NEXT_PUBLIC_APP_BUILT}`}>
+          Version {process.env.NEXT_PUBLIC_APP_VERSION} · {process.env.NEXT_PUBLIC_APP_COMMIT} · {process.env.NEXT_PUBLIC_APP_BUILT}
+        </p>
         <Nav groups={groups} />
         <div className="who">
           <div style={{ color: "#EEF1EA", fontWeight: 600 }}>{ctx.companyName}</div>

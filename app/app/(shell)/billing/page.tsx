@@ -37,7 +37,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     ctx.supabase.from("billing_payments").select("*").eq("company_id", ctx.companyId).order("created_at", { ascending: false }).limit(50),
     ctx.supabase.from("memberships").select("user_id", { count: "exact", head: true }).eq("company_id", ctx.companyId),
   ]);
-  const st = PHASE[b.phase];
+  // In the free period, "Paid up" would be wrong: say what it is.
+  const st = b.inTrial && b.phase === "ok" ? { word: "Free period", tone: "in_progress" } : b.inTrial && b.phase === "due_soon" ? { word: "Free period ending", tone: "partial" } : PHASE[b.phase];
   const limit = PLANS[current].users;
   const ready = paystackReady();
 
@@ -129,7 +130,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   <td className="small">{PLANS[p.plan as keyof typeof PLANS]?.label ?? p.plan} · {p.billing_interval === "annual" ? "year" : "month"}</td>
                   <td className="small">{p.period_from ? `${p.period_from} to ${p.period_to}` : "—"}</td>
                   <td className="num">{rand(Number(p.amount_cents))}<div className="small muted">incl. {rand(Number(p.vat_cents))} VAT</div></td>
-                  <td><span className={`pill ${PAY_TONE[p.status] ?? ""}`}>{p.status === "success" ? "Paid" : p.status === "pending" ? "Not completed" : p.status === "failed" ? "Failed" : "Abandoned"}</span>{p.gateway_message && p.status !== "success" ? <div className="small muted">{p.gateway_message}</div> : null}</td>
+                  <td><span className={`pill ${PAY_TONE[p.status] ?? ""}`}>{p.status === "success" ? (/test/i.test(p.gateway_message ?? "") ? "Paid (test)" : "Paid") : p.status === "pending" ? "Not completed" : p.status === "failed" ? "Failed" : "Abandoned"}</span>{p.gateway_message && (p.status !== "success" || /test|revers/i.test(p.gateway_message)) ? <div className="small muted">{p.gateway_message}</div> : null}</td>
                 </tr>
               ))}
             </tbody>
