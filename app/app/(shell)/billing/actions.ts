@@ -42,7 +42,7 @@ export async function startPayment(formData: FormData) {
       email: (row as any)?.billing_email || ctx.email,
       amountCents: q.totalCents,
       reference,
-      callbackUrl: `${origin}/app/billing?reference=${reference}`,
+      callbackUrl: `${origin}/app/billing`, // Paystack adds ?trxref=…&reference=…
       metadata: { company_id: ctx.companyId, company: ctx.companyName, plan, interval },
     });
   } catch (e) {

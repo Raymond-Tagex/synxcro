@@ -18,12 +18,14 @@ const PHASE: Record<string, { word: string; tone: string }> = {
 const PAY_TONE: Record<string, string> = { success: "done", pending: "pending", failed: "failed", abandoned: "cancelled" };
 
 /** The company's SYNxCRO subscription: where it stands, what each plan costs, and paying through Paystack. */
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ message?: string; reference?: string; trxref?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ message?: string; reference?: string | string[]; trxref?: string | string[] }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   if (!ctx.billingAdmin) notFound();
   // Back from Paystack: confirm with Paystack straight away (the webhook may not have arrived yet).
-  const ref = sp.reference ?? sp.trxref;
+  // Paystack appends ?trxref=…&reference=…; take the first value whichever way it arrives.
+  const first = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v);
+  const ref = first(sp.reference) ?? first(sp.trxref);
   const returned = ref && /^SYNX-[A-Z0-9-]+$/.test(ref) ? await verifyAndApply(ref) : null;
   const fresh = returned ? await getContext() : ctx;
   const b = fresh.billing;

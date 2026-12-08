@@ -8,7 +8,10 @@ import { signatureOk, verifyAndApply } from "@/lib/billing/paystack";
  */
 export async function POST(req: Request) {
   const raw = await req.text();
-  if (!signatureOk(raw, req.headers.get("x-paystack-signature"))) return new NextResponse("Bad signature", { status: 401 });
+  if (!signatureOk(raw, req.headers.get("x-paystack-signature"))) {
+    console.warn("[paystack webhook] refused: signature missing or wrong");
+    return new NextResponse("Bad signature", { status: 401 });
+  }
   let event: any = null;
   try {
     event = JSON.parse(raw);
@@ -17,7 +20,8 @@ export async function POST(req: Request) {
   }
   const reference = event?.data?.reference;
   if (typeof reference === "string" && reference.startsWith("SYNX-") && ["charge.success", "charge.failed"].includes(event?.event)) {
-    await verifyAndApply(reference).catch(() => null);
+    const r = await verifyAndApply(reference).catch((e) => ({ status: "error", message: (e as Error).message }));
+    console.log(`[paystack webhook] ${event.event} ${reference}: ${r.status} (${r.message})`);
   }
   return new NextResponse("ok");
 }
